@@ -9,7 +9,7 @@ Use these as first-pass calculator inputs. `A:` means **assumption; replace with
 | Internal chatbot / Q&A | `internal-chatbot` | A: `1,000 / 250` tokens; public-chat mean anchor `69.5 / 214.5` | A: `4k–8k` tokens/session | A: `4` turns; `4` req/active-user-h | A: TTFT `≤2 s`; `≥20 tok/s/user` | A: `4:1` | A: office-hour burst; `20–50%` exact-prefix token hit potential |
 | RAG knowledge assistant | `rag` | A: `6,000 / 300` after retrieval | A: `16k–32k`/session | A: `5` turns; `3` req/active-user-h | A: TTFT `≤3 s`; `≥20 tok/s/user` | A: `20:1` | A: meeting/login burst; `10–40%`; retrieved chunks vary |
 | Customer support bot | `customer-support` | Published anchor `256 / 256`; A: default `1,000 / 300`; A: `256–2,000 / 128–400` envelope | A: `4k–8k`/contact | A: `8` turns; `8` req/active-user-h | Published anchor: TTFT p90 `≤2 s`, e2e `<20 s`; A: `≥20 tok/s/user` | Anchor `1:1`; A: up to `5:1` | A: flash-event risk; `40–70%` with stable policies/workflow prefix |
-| IDE inline completion / FIM | `ide-fim` | A: `1,500 / 64` | A: `2k–8k` stateless; include prefix and suffix | A: `1` call/suggestion; `30` req/active-developer-h | A: TTFT `≤300 ms`; `≥50 tok/s/user`; cancel stale calls | A: `24:1` | A: keystroke/cancellation burst; `30–70%` repo/file prefix reuse |
+| IDE inline completion / FIM | `ide-fim` | A: `1,500 / 64` | A: `2k–8k` stateless; include prefix and suffix | A: `1` call/suggestion; `120` req/active-developer-h (UNVERIFIED planning midpoint; debounced products span ~30–300/h — measure) | A: TTFT `≤300 ms`; `≥50 tok/s/user`; cancel stale calls | A: `24:1` | A: keystroke/cancellation burst; `30–70%` repo/file prefix reuse |
 | Developer chat / explain | `developer-chat` | A: `6,000 / 500` | A: `16k–64k`/session | A: `6` turns; `4` req/active-developer-h | A: TTFT `≤2 s`; `≥25 tok/s/user` | A: `12:1` | A: workday burst; `20–60%` stable repo instructions/files |
 | Agentic coding | `agentic-coding` | A: `32,000 / 1,000` per inference pass | A: `100k–200k` logical task context through compaction | A: `15–60` calls/task; `0.5` tasks/active-developer-h; A: `2` parallel paths | A: TTFT `≤5 s`; `≥15 tok/s/path`; task `10–60 min` | A: `32:1` | A: task-start/test-failure burst; `60–95%` within append-only thread |
 | Agentic workflow / MCP | `agentic-workflow` | A: `16,000 / 1,000` per call | A: `32k–128k`/task | A: `6–30` calls/task; `1` task/active-user-h; A: `3` parallel paths | A: TTFT `≤5 s`; `≥15 tok/s/path`; task `5–30 min` | A: `16:1` | A: event burst; `30–80%` if tools/system prefix remain fixed |
@@ -44,7 +44,7 @@ Never override an observed timestamped trace with this table.
 | Internal chatbot | A: `10%`; `4 req/h` | `12 s` | `0.13%` | A: `13` per `10,000` |
 | RAG assistant | A: `10%`; `3 req/h` | `18 s` | `0.15%` | A: `8` per `5,000` |
 | Customer support | A: `15%`; `8 req/h` | `14.75 s` | `0.49%` | A: `98` per `20,000`; test flash events separately |
-| IDE FIM | A: `25%`; `30 req/h` | `1.56 s` | `0.33%` | A: `1.3` per `400`; also test cancellation load |
+| IDE FIM | A: `25%`; `120 req/h` (range 30–300) | `1.56 s` | `1.3%` | A: `5.2` per `400`; also test cancellation load |
 | Developer chat | A: `15%`; `4 req/h` | `21.96 s` | `0.37%` | A: `1.5` per `400` |
 | Agentic coding | A: `15%`; `0.5 tasks/h`; `30 calls/task`; `2x` burst fan-out | `55 s/call` | `6.88%` | A: `27.5` model calls per `400` |
 | Agentic workflow | A: `10%`; `1 task/h`; `12 calls/task`; `3x` burst fan-out | `30 s/call` | `3.00%` | A: `6` calls per `200` |
@@ -104,7 +104,7 @@ Use `A: H_burst=1.30` only as first-pass uncertainty/burst reserve. Calculate N+
 |---|---|---|
 | Chat | `10,000 × .10 × 4 req/h × 12 s / 3,600` | `13.33 → 18` in-flight |
 | RAG | `5,000 × .10 × 3 req/h × 18 s / 3,600` | `7.5 → 10` |
-| IDE completion | `400 × .25 × 30 req/h × 1.56 s / 3,600` | `1.30 → 2` |
+| IDE completion | `400 × .25 × 120 req/h × 1.56 s / 3,600` | `5.2 → 7` |
 | Agentic coding | `400 × .15 × .5 tasks/h × 30 calls/task × 55 s × 2 fan-out / 3,600` | `27.5 → 36` model calls |
 | Agentic workflow | `200 × .10 × 1 task/h × 12 calls/task × 30 s × 3 fan-out / 3,600` | `6 → 8` model calls |
 | Batch | `(10,000 documents / 7,200 s) × 45 s/item` | `62.5 → 82` items in work |

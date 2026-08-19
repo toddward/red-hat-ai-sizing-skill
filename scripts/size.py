@@ -152,7 +152,9 @@ USE_CASES: Dict[str, Dict[str, Any]] = {
                              residence_s=14.75, calls_per_task=1.0, fanout=1.0),
     "ide-fim": dict(input_tokens=1500, output_tokens=64, context=8000,
                     prefix_hit=0.50, ttft_slo_s=0.30, tok_s_per_user=50.0,
-                    active_fraction=0.25, requests_per_hour=30.0,
+                    # A: UNVERIFIED — inline completion fires on typing pauses; 120/h (2/min, after
+                    # debounce/cancellation) is a planning midpoint; observed products span ~30–300/h.
+                    active_fraction=0.25, requests_per_hour=120.0,
                     residence_s=1.56, calls_per_task=1.0, fanout=1.0),
     "developer-chat": dict(input_tokens=6000, output_tokens=500, context=32000,
                            prefix_hit=0.40, ttft_slo_s=2.0, tok_s_per_user=25.0,

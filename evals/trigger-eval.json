@@ -1,0 +1,22 @@
+[
+  {"query": "we're rolling out an internal chatbot over our SharePoint to ~3k staff on OpenShift AI, on-prem. how many H100s do we actually need and which model would you run? need something i can put in front of the infra team", "should_trigger": true},
+  {"query": "Customer has 2x DGX H100 sitting idle and wants to host a coding assistant (Continue + Lightspeed) for 250 devs. Can that box handle it and what should we deploy on it? Models must be US-origin, customer is a federal SI.", "should_trigger": true},
+  {"query": "budget question: what's the monthly AWS bill for serving a 70B model to about 60 concurrent users with vLLM, and at what point does buying hardware make more sense?", "should_trigger": true},
+  {"query": "We want to fine-tune Granite 8B on ~50k support tickets every month and serve it to our agents. What GPUs do I need for the training job vs the serving side? We're on RHOAI 3.x", "should_trigger": true},
+  {"query": "my boss wants 'agentic workflows with MCP tools' for the SRE team (20 people). I have no idea how to size that — agents seem way heavier than chat. what hardware and which open model with tool calling?", "should_trigger": true},
+  {"query": "which open-weight models can we legally use commercially that are NOT from Chinese companies? we need something for RAG + an embedding model, Apache or MIT preferred, running on 4x L40S", "should_trigger": true},
+  {"query": "right-size a GPU cluster for a document summarization pipeline: ~50k PDFs a night, needs to finish in 6 hours, on-prem, NVIDIA. How many GPUs and which model size makes sense?", "should_trigger": true},
+  {"query": "is gpt-oss-120b going to fit on a single H100 with useful context for ~40 concurrent chat users, or do we need H200s? trying to decide between two quotes from Dell", "should_trigger": true},
+  {"query": "Estimate the KV cache per user and users per GPU for Llama-3.3-70B FP8 at 16k context on H200 — I want to sanity check the number from that gpu.calc website", "should_trigger": true},
+  {"query": "planning an inference cluster for a bank — models must be US-headquartered vendors only, no gated downloads, must handle 500 concurrent sessions. give me a BOM (GPUs, CPU, RAM, storage, network) and explain why", "should_trigger": true},
+  {"query": "write a vLLM benchmark script that hits our existing endpoint with 200 concurrent requests and reports TTFT/TPOT percentiles", "should_trigger": false},
+  {"query": "our KServe InferenceService for llama-3.1-8b keeps crashlooping with CUDA OOM on RHOAI — here's the YAML and the pod logs, can you find the bug?", "should_trigger": false},
+  {"query": "compare OpenAI GPT-5.4 vs Claude Opus 5 API pricing for our chatbot — we're not self-hosting anything, just want the cheapest API for 5M tokens/day", "should_trigger": false},
+  {"query": "write a python script that calls the Hugging Face API to list the top 50 most downloaded text-generation models and dumps them to CSV", "should_trigger": false},
+  {"query": "explain how tensor parallelism differs from pipeline parallelism in vLLM, conceptually, for a blog post I'm writing", "should_trigger": false},
+  {"query": "we need to design a 4,096-GPU pretraining cluster with InfiniBand — rail-optimized topology, checkpoint storage bandwidth, the works", "should_trigger": false},
+  {"query": "help me write the LoRA fine-tuning script with PEFT/TRL for granite-4.1-8b on our dataset (already have the GPUs, 4x A100)", "should_trigger": false},
+  {"query": "set up the NVIDIA GPU operator and node feature discovery on our OpenShift 4.20 cluster — step by step", "should_trigger": false},
+  {"query": "what's the difference between the Llama 4 community license and Apache 2.0 in terms of the 700M MAU clause? purely a legal question, we already chose our hardware", "should_trigger": false},
+  {"query": "generate a slide deck for the exec team summarizing our AI platform roadmap for next year", "should_trigger": false}
+]
