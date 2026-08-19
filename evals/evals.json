@@ -1,0 +1,27 @@
+{
+  "skill_name": "ai-use-case-hardware-mapper",
+  "evals": [
+    {
+      "id": 0,
+      "name": "fed-coding-assistant-us-only-rhoai",
+      "prompt": "We're standing up an AI-assisted development platform for about 400 developers on OpenShift AI, on-prem. The models have to come from US companies and be usable commercially. I need to know what GPU nodes to buy (and CPU/RAM/storage/network for them), which models to run and why, and how much concurrency that buys us. Give me a quick-reference sheet and a fuller right-sizing write-up I can hand to procurement.",
+      "persona_file": "evals/personas/fed-coding-assistant.md",
+      "expected_output": "Asks the decision-changing questions (peak concurrency, completion vs chat split, context length, latency, US-origin/licence, node preference, growth), shortlists US-origin models (e.g. a code-completion model plus a larger chat/agent model) with why-this-model blurbs, runs deterministic sizing (KV cache, users/replica, GPUs, TP), and writes quick-reference.md + sizing-report.md covering GPUs, CPU, RAM, storage, network, concurrency envelope, growth path and assumptions.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "name": "rag-chatbot-fit-existing-l40s",
+      "prompt": "We want an internal RAG chatbot over our Confluence and SharePoint for ~2,000 employees. We already own a server with 4x L40S. Is that enough, which chat + embedding models should we use (and do we need a reranker), and what do we run out of first as usage grows? I need a quick reference and a longer explanation.",
+      "persona_file": "evals/personas/rag-chatbot-l40s.md",
+      "expected_output": "Checks fit of candidate models on 4x48GB (weights + KV for ~150 concurrent sessions at realistic context), separates concurrent sessions from in-flight requests, sizes embedding/reranker needs (nightly 1.2M-chunk re-embed throughput), recommends models with rationale and licence notes, states what saturates first (KV cache / decode throughput / embedding batch), and produces both outputs."
+    },
+    {
+      "id": 2,
+      "name": "ops-agents-aws-plus-finetune",
+      "prompt": "Two things for our ops team on AWS: (1) run agentic workflows with MCP tool-calling for ~20 engineers, and (2) fine-tune an 8B model on our runbooks each month. What instances do we need, which models, roughly what it costs per month, and does reserved pricing make sense? Quick reference plus a fuller explanation please.",
+      "persona_file": "evals/personas/ops-agents-aws-finetune.md",
+      "expected_output": "Models agent concurrency (20 engineers x 2-3 concurrent runs, long contexts, high prefill from tool results), picks a tool-calling-capable model for agents and a permissive US-origin base for the fine-tune, sizes inference instances and a separate/periodic fine-tuning job (LoRA vs full SFT memory), gives indicative monthly on-demand vs reserved cost with sources/dates, and produces both outputs."
+    }
+  ]
+}

@@ -1,0 +1,742 @@
+{
+  "_meta": {
+    "retrieved": "2026-08-19",
+    "currency": "USD",
+    "hours_per_month": 730,
+    "hours_per_year": 8760,
+    "note": "Indicative snapshot 2026-08-19. AWS On-Demand dollars are DoiT/Vantage republishers of the AWS price list (not aws.amazon.com HTML). GCP/Azure/CoreWeave/Lambda/Nebius/RunPod/Fireworks/OCI-MI300X are first-party. Omit UNVERIFIED: OCI H100/H200/B200 unit conflict, Azure L4/L40S/HGX-B200, GCP A4X/GB200 OD, p5e OD, colo $/kW, support %, NVIDIA MSRP, OpenShift list $, MI325X/MI355X/Gaudi3 cloud OD. Recheck vendor pages before a quote."
+  },
+  "cloud_on_demand_per_gpu_hour": {
+    "A100-80GB": {
+      "aws": {
+        "usd": 3.431,
+        "instance": "p4de.24xlarge",
+        "gpus_per_instance": 8,
+        "region": "us-east-1",
+        "url": "https://www.doit.com/compute/compute/aws/us-east-1/p4de.24xlarge",
+        "note": "Aggregator of AWS price list; 27.4471/8"
+      },
+      "gcp": {
+        "usd": 5.0688,
+        "instance": "a2-ultragpu-1g",
+        "gpus_per_instance": 1,
+        "region": "us-central1",
+        "url": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+      },
+      "azure": {
+        "usd": 4.096,
+        "instance": "Standard_ND96amsr_A100_v4",
+        "gpus_per_instance": 8,
+        "region": "eastus",
+        "url": "https://prices.azure.com/api/retail/prices",
+        "note": "32.77/8; 1x PCIe NC24ads_A100_v4 is 3.673"
+      },
+      "coreweave": {
+        "usd": 2.70,
+        "instance": "HGX A100 80GB",
+        "gpus_per_instance": 8,
+        "region": "north-america",
+        "url": "https://www.coreweave.com/pricing"
+      },
+      "lambda": {
+        "usd": 2.79,
+        "instance": "A100 SXM 80GB 8x",
+        "gpus_per_instance": 8,
+        "region": null,
+        "url": "https://lambda.ai/pricing"
+      },
+      "crusoe": {
+        "usd": 2.30,
+        "instance": "A100 80GB SXM",
+        "gpus_per_instance": null,
+        "region": null,
+        "url": "https://www.crusoe.ai/cloud/pricing",
+        "note": "Name-to-price from page crawl; confirm in console"
+      },
+      "runpod": {
+        "usd": 1.59,
+        "instance": "A100 SXM Secure Cloud",
+        "gpus_per_instance": 1,
+        "region": null,
+        "url": "https://www.runpod.io/pricing"
+      }
+    },
+    "H100-80GB": {
+      "aws": {
+        "usd": 6.88,
+        "instance": "p5.48xlarge",
+        "gpus_per_instance": 8,
+        "region": "us-east-1",
+        "url": "https://www.doit.com/compute/compute/aws/us-east-1/p5.48xlarge",
+        "note": "Aggregator; p5.4xlarge also 6.88; Capacity Block 5.191 first-party https://aws.amazon.com/ec2/capacityblocks/pricing/"
+      },
+      "gcp": {
+        "usd": 11.061,
+        "instance": "a3-highgpu-8g",
+        "gpus_per_instance": 8,
+        "region": "us-central1",
+        "url": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+        "note": "88.49/8; a3-megagpu-8g is 11.675"
+      },
+      "azure": {
+        "usd": 12.29,
+        "instance": "Standard_ND96isr_H100_v5",
+        "gpus_per_instance": 8,
+        "region": "eastus",
+        "url": "https://prices.azure.com/api/retail/prices",
+        "note": "98.32/8; NC40ads_H100_v5 1x NVL is 6.98"
+      },
+      "coreweave": {
+        "usd": 6.16,
+        "instance": "HGX H100",
+        "gpus_per_instance": 8,
+        "region": "north-america",
+        "url": "https://www.coreweave.com/pricing"
+      },
+      "lambda": {
+        "usd": 3.99,
+        "instance": "H100 SXM 8x",
+        "gpus_per_instance": 8,
+        "region": null,
+        "url": "https://lambda.ai/pricing"
+      },
+      "nebius": {
+        "usd": 3.85,
+        "instance": "H100 NVLink",
+        "gpus_per_instance": 1,
+        "region": "eu-north1",
+        "url": "https://docs.nebius.com/compute/resources/pricing"
+      },
+      "crusoe": {
+        "usd": 3.90,
+        "instance": "H100 80GB HGX",
+        "gpus_per_instance": null,
+        "region": null,
+        "url": "https://www.crusoe.ai/cloud/pricing",
+        "note": "Name-to-price from page crawl; confirm in console"
+      },
+      "runpod": {
+        "usd": 3.29,
+        "instance": "H100 SXM Secure Cloud",
+        "gpus_per_instance": 1,
+        "region": null,
+        "url": "https://www.runpod.io/pricing"
+      },
+      "fireworks": {
+        "usd": 7.00,
+        "instance": "on-demand dedicated H100 80GB",
+        "gpus_per_instance": 1,
+        "region": null,
+        "url": "https://fireworks.ai/pricing",
+        "note": "Through 2026-08-31; 8.00 from 2026-09-01"
+      }
+    },
+    "H200-141GB": {
+      "aws": {
+        "usd": 7.912,
+        "instance": "p5en.48xlarge",
+        "gpus_per_instance": 8,
+        "region": "us-east-1",
+        "url": "https://www.doit.com/compute/compute/aws/us-east-1/p5en.48xlarge",
+        "note": "Aggregator 63.296/8; p5e OD UNVERIFIED; Capacity Block p5en 6.865 / p5e 5.97"
+      },
+      "gcp": {
+        "usd": 10.601,
+        "instance": "a3-ultragpu-8g",
+        "gpus_per_instance": 8,
+        "region": "us-central1",
+        "url": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+        "note": "84.8069/8"
+      },
+      "azure": {
+        "usd": 10.60,
+        "instance": "Standard_ND96isr_H200_v5",
+        "gpus_per_instance": 8,
+        "region": "eastus2",
+        "url": "https://prices.azure.com/api/retail/prices",
+        "note": "84.80/8; also westus3; no eastus Consumption row"
+      },
+      "coreweave": {
+        "usd": 6.31,
+        "instance": "HGX H200",
+        "gpus_per_instance": 8,
+        "region": "north-america",
+        "url": "https://www.coreweave.com/pricing"
+      },
+      "nebius": {
+        "usd": 4.50,
+        "instance": "H200 NVLink",
+        "gpus_per_instance": 1,
+        "region": "us-central1",
+        "url": "https://docs.nebius.com/compute/resources/pricing"
+      },
+      "crusoe": {
+        "usd": 4.29,
+        "instance": "H200 141GB HGX",
+        "gpus_per_instance": null,
+        "region": null,
+        "url": "https://www.crusoe.ai/cloud/pricing",
+        "note": "Name-to-price from page crawl; confirm in console"
+      },
+      "runpod": {
+        "usd": 4.59,
+        "instance": "H200 Secure Cloud",
+        "gpus_per_instance": 1,
+        "region": null,
+        "url": "https://www.runpod.io/pricing"
+      },
+      "fireworks": {
+        "usd": 7.00,
+        "instance": "on-demand dedicated H200 141GB",
+        "gpus_per_instance": 1,
+        "region": null,
+        "url": "https://fireworks.ai/pricing",
+        "note": "Through 2026-08-31; 8.00 from 2026-09-01"
+      }
+    },
+    "B200-180GB": {
+      "aws": {
+        "usd": 14.242,
+        "instance": "p6-b200.48xlarge",
+        "gpus_per_instance": 8,
+        "region": "us-east-1",
+        "url": "https://www.doit.com/compute/compute/aws/us-east-1/p6-b200.48xlarge",
+        "note": "Aggregator 113.9328/8; Capacity Block 12.355"
+      },
+      "coreweave": {
+        "usd": 8.60,
+        "instance": "HGX B200",
+        "gpus_per_instance": 8,
+        "region": "north-america",
+        "url": "https://www.coreweave.com/pricing"
+      },
+      "lambda": {
+        "usd": 6.69,
+        "instance": "B200 SXM6 8x",
+        "gpus_per_instance": 8,
+        "region": null,
+        "url": "https://lambda.ai/pricing"
+      },
+      "nebius": {
+        "usd": 7.15,
+        "instance": "B200 NVLink",
+        "gpus_per_instance": 1,
+        "region": "us-central1",
+        "url": "https://docs.nebius.com/compute/resources/pricing"
+      },
+      "runpod": {
+        "usd": 6.79,
+        "instance": "B200 Secure Cloud",
+        "gpus_per_instance": 1,
+        "region": null,
+        "url": "https://www.runpod.io/pricing"
+      },
+      "fireworks": {
+        "usd": 10.00,
+        "instance": "on-demand dedicated B200 180GB",
+        "gpus_per_instance": 1,
+        "region": null,
+        "url": "https://fireworks.ai/pricing",
+        "note": "Through 2026-08-31; 13.00 from 2026-09-01"
+      },
+      "gcp": {
+        "usd": null,
+        "instance": "a4-highgpu-8g",
+        "gpus_per_instance": 8,
+        "region": "us-central1",
+        "url": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+        "note": "No Iowa On-Demand; DWS Flex 64.44/8=8.055; CUD 1yr 88.9272; CUD 3yr 56.7072; Spot 39.6336"
+      }
+    },
+    "GB200": {
+      "coreweave": {
+        "usd": 10.50,
+        "instance": "GB200 NVL72 (2 Superchips / 4 GPUs)",
+        "gpus_per_instance": 4,
+        "region": "north-america",
+        "url": "https://www.coreweave.com/pricing"
+      },
+      "azure": {
+        "usd": null,
+        "instance": "Standard_ND128isr_NDR_GB200_v6",
+        "gpus_per_instance": null,
+        "region": "eastus",
+        "url": "https://prices.azure.com/api/retail/prices",
+        "note": "108.16 USD/instance-hour first-party; GPU count UNVERIFIED so per-GPU omitted"
+      },
+      "aws": {
+        "usd": null,
+        "instance": "P6e UltraServer",
+        "gpus_per_instance": 72,
+        "region": "us-east-1-dfw-2",
+        "url": "https://aws.amazon.com/ec2/capacityblocks/pricing/",
+        "note": "Capacity Block not OD; 761.904/72=10.582 per accelerator Dallas LZ"
+      }
+    },
+    "L4-24GB": {
+      "aws": {
+        "usd": 0.8048,
+        "instance": "g6.xlarge",
+        "gpus_per_instance": 1,
+        "region": "us-east-1",
+        "url": "https://www.doit.com/compute/compute/aws/us-east-1/g6.xlarge",
+        "note": "g6.48xlarge 8x is 13.3504 (1.669/GPU)"
+      },
+      "gcp": {
+        "usd": 0.7068,
+        "instance": "g2-standard-4",
+        "gpus_per_instance": 1,
+        "region": "us-central1",
+        "url": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+        "note": "g2-standard-96 8x L4 is 8.0033 (1.000/GPU)"
+      },
+      "runpod": {
+        "usd": 0.49,
+        "instance": "L4 Secure Cloud",
+        "gpus_per_instance": 1,
+        "region": null,
+        "url": "https://www.runpod.io/pricing"
+      }
+    },
+    "L40S-48GB": {
+      "aws": {
+        "usd": 1.861,
+        "instance": "g6e.xlarge",
+        "gpus_per_instance": 1,
+        "region": "us-east-1",
+        "url": "https://www.doit.com/compute/compute/aws/us-east-1/g6e.xlarge",
+        "note": "g6e.48xlarge 8x is 30.1312 (3.766/GPU)"
+      },
+      "coreweave": {
+        "usd": 2.25,
+        "instance": "L40S",
+        "gpus_per_instance": 8,
+        "region": "north-america",
+        "url": "https://www.coreweave.com/pricing"
+      },
+      "nebius": {
+        "usd": 1.35,
+        "instance": "L40S GPU only",
+        "gpus_per_instance": 1,
+        "region": "eu-north1",
+        "url": "https://docs.nebius.com/compute/resources/pricing",
+        "note": "GPU component only; add 0.012/vCPU-hr + 0.0032/GiB-hr"
+      },
+      "runpod": {
+        "usd": 0.99,
+        "instance": "L40S Secure Cloud",
+        "gpus_per_instance": 1,
+        "region": null,
+        "url": "https://www.runpod.io/pricing"
+      }
+    },
+    "RTX-PRO-6000-96GB": {
+      "gcp": {
+        "usd": 4.49993,
+        "instance": "g4-standard-48",
+        "gpus_per_instance": 1,
+        "region": "us-central1",
+        "url": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"
+      },
+      "coreweave": {
+        "usd": 2.50,
+        "instance": "RTX PRO 6000 Blackwell Server Edition",
+        "gpus_per_instance": 8,
+        "region": "north-america",
+        "url": "https://www.coreweave.com/pricing",
+        "note": "20.00/8"
+      },
+      "nebius": {
+        "usd": 1.80,
+        "instance": "RTX PRO 6000",
+        "gpus_per_instance": 1,
+        "region": "us-central1",
+        "url": "https://docs.nebius.com/compute/resources/pricing"
+      }
+    },
+    "MI300X-192GB": {
+      "azure": {
+        "usd": 6.00,
+        "instance": "Standard_ND96isr_MI300X_v5",
+        "gpus_per_instance": 8,
+        "region": "eastus2",
+        "url": "https://prices.azure.com/api/retail/prices",
+        "note": "48.00/8; also westus3; ND96is_MI300X_v5 same 48.00"
+      },
+      "oci": {
+        "usd": 6.00,
+        "instance": "BM.GPU.MI300X.8",
+        "gpus_per_instance": 8,
+        "region": "global-list",
+        "url": "https://www.oracle.com/cloud/compute/gpu/",
+        "note": "First-party prose: 6 per GPU-hour"
+      }
+    }
+  },
+  "reserved_discounts": {
+    "1yr": {
+      "typical_pct": 36,
+      "range_pct": [31, 45],
+      "url": "https://prices.azure.com/api/retail/prices",
+      "note": "Azure ND96isr_H100_v5 551221/(8760*98.32)=36% off. GCP A3/A2/G2 CUD 1yr 31-37% (https://cloud.google.com/products/compute/pricing/accelerator-optimized). AWS Compute SP ceiling 66%, EC2 Instance SP/RI ceiling 72% (https://aws.amazon.com/savingsplans/compute-pricing/). gpu.calc slider 30%. CoreWeave committed up to 60% (https://www.coreweave.com/pricing). Nebius committed up to 35% (https://nebius.com/prices)."
+    },
+    "3yr": {
+      "typical_pct": 56,
+      "range_pct": [50, 65],
+      "url": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+      "note": "GCP A3 High 38.8644/88.49=56%; A2 65%; G2 L4 55%. Azure H100 1134310/(3*8760*98.32)=56%; H200 50%. AWS p5.48xlarge 3yr RI 23.777/55.04=57% (https://instances.vantage.sh/aws/ec2/p5.48xlarge). gpu.calc slider 50%. Ceiling 72% AWS RI/SP."
+    },
+    "spot": {
+      "typical_pct": 60,
+      "range_pct": [40, 81],
+      "url": "https://www.coreweave.com/pricing",
+      "note": "CoreWeave H100 19.71/49.24=60%; H200 59%; B200 50%. GCP A3/G2/A2 ~40-42% this snapshot (ceiling 'up to 91%' is not GPU-specific). AWS p5.48xlarge us-east-1 lowest spot 20.5863/55.04=63% (https://www.doit.com/compute/compute/aws/us-east-1/p5.48xlarge). Azure ND96isr_H100_v5 18.17/98.32=81% (https://instances.vantage.sh/azure/vm/nd96isrh100-v5)."
+    }
+  },
+  "on_prem": {
+    "gpu_purchase_usd": {
+      "A100-80GB": {
+        "usd": null,
+        "note": "No first-party NVIDIA list. Do not invent.",
+        "url": null
+      },
+      "H100-80GB": {
+        "usd": 25000,
+        "note": "gpu.calc planning default, not NVIDIA MSRP. Secondary street 25k-40k/GPU; 8-GPU system 250k-350k (slyd); complete node 350k-450k (gmicloud blog). Worked example uses 300k/node midpoint.",
+        "url": "https://nb-qbits.github.io/gpu-calc/"
+      },
+      "H200-141GB": {
+        "usd": null,
+        "note": "No first-party list. Do not invent.",
+        "url": "https://www.nvidia.com/en-us/data-center/h200/"
+      },
+      "B200-180GB": {
+        "usd": null,
+        "note": "No first-party list. Secondary 8-GPU HGX B200 340k-500k+ (slyd).",
+        "url": "https://slyd.com/resources/server-comparison"
+      },
+      "GB200": {
+        "usd": null,
+        "note": "No first-party list.",
+        "url": null
+      },
+      "L4-24GB": {
+        "usd": null,
+        "note": "No first-party list.",
+        "url": null
+      },
+      "L40S-48GB": {
+        "usd": null,
+        "note": "No first-party list.",
+        "url": "https://www.nvidia.com/en-us/data-center/l40s/"
+      },
+      "RTX-PRO-6000-96GB": {
+        "usd": null,
+        "note": "No first-party list.",
+        "url": null
+      },
+      "MI300X-192GB": {
+        "usd": null,
+        "note": "No first-party AMD list fetched.",
+        "url": null
+      },
+      "MI325X-256GB": {
+        "usd": null,
+        "note": "UNVERIFIED — no sourced purchase price.",
+        "url": null
+      },
+      "MI355X-288GB": {
+        "usd": null,
+        "note": "UNVERIFIED — no sourced purchase price.",
+        "url": null
+      },
+      "Gaudi3-128GB": {
+        "usd": null,
+        "note": "UNVERIFIED — no sourced purchase price.",
+        "url": null
+      }
+    },
+    "node_power_w": {
+      "dgx-h100-h200-8gpu": {
+        "watts": 10200,
+        "url": "https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html"
+      },
+      "dgx-b200-8gpu": {
+        "watts": 14300,
+        "url": "https://www.nvidia.com/en-us/data-center/dgx-b200/"
+      },
+      "h100-sxm-tdp": {
+        "watts": 700,
+        "url": "https://www.nvidia.com/en-us/data-center/h100/"
+      },
+      "h200-sxm-tdp": {
+        "watts": 700,
+        "url": "https://www.nvidia.com/en-us/data-center/h200/"
+      },
+      "l40s-tdp": {
+        "watts": 350,
+        "url": "https://www.nvidia.com/en-us/data-center/l40s/"
+      },
+      "b200-tgp": {
+        "watts": 1200,
+        "url": "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/"
+      }
+    },
+    "pue_default": 1.54,
+    "electricity_usd_per_kwh_default": 0.0871,
+    "colo_usd_per_kw_month_range": null,
+    "support_pct_of_capex_per_year": null,
+    "amortisation_years_default": 5,
+    "ops_overhead_note": "No first-party FTE-per-GPU published. Leave ops as an annual USD input; default 0. PUE 1.54 = Uptime Institute 2025 survey (https://datacenters.google/efficiency/). Electricity 0.0871 = EIA US industrial May 2026 (https://www.eia.gov/electricity/monthly/update/end-use.php). Colo $/kW-month and support % of capex UNVERIFIED — default 0, require quote. Amortisation 5 yr is gpu.calc default; also offer 3 yr. Residual value UNVERIFIED (0). OpenShift/NVAIE are quote fields — do not invent $."
+  },
+  "api_prices_per_1m_tokens": {
+    "openai/gpt-5.6-sol": {
+      "input": 5.0,
+      "output": 30.0,
+      "cached_input": 0.5,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-5.6-terra": {
+      "input": 2.0,
+      "output": 12.0,
+      "cached_input": 0.2,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-5.6-luna": {
+      "input": 0.2,
+      "output": 1.2,
+      "cached_input": 0.02,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-5.5": {
+      "input": 5.0,
+      "output": 30.0,
+      "cached_input": 0.5,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-5.4": {
+      "input": 2.5,
+      "output": 15.0,
+      "cached_input": 0.25,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-5.4-mini": {
+      "input": 0.75,
+      "output": 4.5,
+      "cached_input": 0.075,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-5.4-nano": {
+      "input": 0.2,
+      "output": 1.25,
+      "cached_input": 0.02,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-5.2": {
+      "input": 1.75,
+      "output": 14.0,
+      "cached_input": 0.175,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-5": {
+      "input": 1.25,
+      "output": 10.0,
+      "cached_input": 0.125,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-5-mini": {
+      "input": 0.25,
+      "output": 2.0,
+      "cached_input": 0.025,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-5-nano": {
+      "input": 0.05,
+      "output": 0.4,
+      "cached_input": 0.005,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-4.1": {
+      "input": 2.0,
+      "output": 8.0,
+      "cached_input": 0.5,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-4o": {
+      "input": 2.5,
+      "output": 10.0,
+      "cached_input": 1.25,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/gpt-4o-mini": {
+      "input": 0.15,
+      "output": 0.6,
+      "cached_input": 0.075,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/text-embedding-3-small": {
+      "input": 0.02,
+      "output": null,
+      "cached_input": null,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "openai/text-embedding-3-large": {
+      "input": 0.13,
+      "output": null,
+      "cached_input": null,
+      "url": "https://developers.openai.com/api/docs/pricing"
+    },
+    "anthropic/fable-5": {
+      "input": 10.0,
+      "output": 50.0,
+      "cached_input": 1.0,
+      "url": "https://claude.com/pricing"
+    },
+    "anthropic/opus-5": {
+      "input": 5.0,
+      "output": 25.0,
+      "cached_input": 0.5,
+      "url": "https://claude.com/pricing"
+    },
+    "anthropic/sonnet-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cached_input": 0.2,
+      "url": "https://claude.com/pricing"
+    },
+    "anthropic/haiku-4.5": {
+      "input": 1.0,
+      "output": 5.0,
+      "cached_input": 0.1,
+      "url": "https://claude.com/pricing"
+    },
+    "anthropic/sonnet-4.6": {
+      "input": 3.0,
+      "output": 15.0,
+      "cached_input": 0.3,
+      "url": "https://claude.com/pricing"
+    },
+    "anthropic/opus-4.1": {
+      "input": 15.0,
+      "output": 75.0,
+      "cached_input": 1.5,
+      "url": "https://claude.com/pricing"
+    },
+    "google/gemini-3.7-flash": {
+      "input": 0.75,
+      "output": 3.75,
+      "cached_input": 0.075,
+      "url": "https://ai.google.dev/gemini-api/docs/pricing",
+      "note": "Paid standard through 2026-12-31; 1.50/7.50 from 2027-01-01"
+    },
+    "google/gemini-3.5-flash": {
+      "input": 1.5,
+      "output": 9.0,
+      "cached_input": 0.15,
+      "url": "https://ai.google.dev/gemini-api/docs/pricing"
+    },
+    "google/gemini-3.5-flash-lite": {
+      "input": 0.3,
+      "output": 2.5,
+      "cached_input": 0.03,
+      "url": "https://ai.google.dev/gemini-api/docs/pricing"
+    },
+    "google/gemini-3.1-pro-preview": {
+      "input": 2.0,
+      "output": 12.0,
+      "cached_input": 0.2,
+      "url": "https://ai.google.dev/gemini-api/docs/pricing",
+      "note": "prompts <=200k; >200k is 4.00/18.00"
+    },
+    "together/llama-3.3-70b": {
+      "input": 1.04,
+      "output": 1.04,
+      "cached_input": null,
+      "url": "https://www.together.ai/pricing"
+    },
+    "together/gpt-oss-120b": {
+      "input": 0.15,
+      "output": 0.6,
+      "cached_input": null,
+      "url": "https://www.together.ai/pricing"
+    },
+    "together/gpt-oss-20b": {
+      "input": 0.05,
+      "output": 0.2,
+      "cached_input": null,
+      "url": "https://www.together.ai/pricing"
+    },
+    "together/minimax-m3": {
+      "input": 0.3,
+      "output": 1.2,
+      "cached_input": 0.06,
+      "url": "https://www.together.ai/pricing"
+    },
+    "together/deepseek-v4-flash-0731": {
+      "input": 0.14,
+      "output": 0.28,
+      "cached_input": 0.03,
+      "url": "https://www.together.ai/pricing"
+    },
+    "together/deepseek-v4-pro": {
+      "input": 1.74,
+      "output": 3.48,
+      "cached_input": 0.2,
+      "url": "https://www.together.ai/pricing"
+    },
+    "together/llama-3-8b-instruct-lite": {
+      "input": 0.14,
+      "output": 0.14,
+      "cached_input": null,
+      "url": "https://www.together.ai/pricing"
+    },
+    "fireworks/gpt-oss-120b": {
+      "input": 0.15,
+      "output": 0.6,
+      "cached_input": 0.015,
+      "url": "https://docs.fireworks.ai/serverless/pricing"
+    },
+    "fireworks/gpt-oss-20b": {
+      "input": 0.07,
+      "output": 0.3,
+      "cached_input": 0.035,
+      "url": "https://docs.fireworks.ai/serverless/pricing"
+    },
+    "fireworks/minimax-m3": {
+      "input": 0.3,
+      "output": 1.2,
+      "cached_input": 0.06,
+      "url": "https://docs.fireworks.ai/serverless/pricing"
+    },
+    "fireworks/deepseek-v4-flash": {
+      "input": 0.14,
+      "output": 0.28,
+      "cached_input": 0.028,
+      "url": "https://docs.fireworks.ai/serverless/pricing"
+    },
+    "fireworks/deepseek-v4-pro": {
+      "input": 1.74,
+      "output": 3.48,
+      "cached_input": 0.145,
+      "url": "https://docs.fireworks.ai/serverless/pricing"
+    },
+    "groq/gpt-oss-120b": {
+      "input": 0.15,
+      "output": 0.6,
+      "cached_input": null,
+      "url": "https://console.groq.com/docs/models"
+    },
+    "groq/gpt-oss-20b": {
+      "input": 0.075,
+      "output": 0.3,
+      "cached_input": null,
+      "url": "https://console.groq.com/docs/models"
+    },
+    "groq/qwen3.6-27b": {
+      "input": 0.6,
+      "output": 3.0,
+      "cached_input": null,
+      "url": "https://console.groq.com/docs/models"
+    }
+  }
+}
