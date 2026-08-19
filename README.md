@@ -1,4 +1,4 @@
-# ai-use-case-hardware-mapper
+# red-hat-ai-sizing-skill
 
 An [agent skill](https://agentskills.io/specification) that maps an AI use case — chatbot, RAG
 assistant, AI-assisted development, agentic workflows / MCP tool-calling, batch summarisation,
@@ -16,9 +16,9 @@ network → concurrency → models → assumptions → what saturates first) and
 ## Install
 
 ```bash
-git clone <this repo> ~/development/redhat/red-hat-ai-use-case-mapper
-ln -s ~/development/redhat/red-hat-ai-use-case-mapper ~/.claude/skills/ai-use-case-hardware-mapper   # Claude Code
-# Codex / Gemini / Cursor: ~/.agents/skills/ai-use-case-hardware-mapper
+git clone https://github.com/toddward/red-hat-ai-sizing-skill ~/development/redhat/red-hat-ai-sizing-skill
+ln -s ~/development/redhat/red-hat-ai-sizing-skill ~/.claude/skills/red-hat-ai-sizing-skill   # Claude Code
+# Codex / Gemini / Cursor: ~/.agents/skills/red-hat-ai-sizing-skill
 ```
 
 Python 3.9+ and network access to huggingface.co are the only requirements (stdlib only). Set

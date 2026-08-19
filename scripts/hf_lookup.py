@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-hf_lookup.py — Hugging Face model survey + inspection for the ai-use-case-hardware-mapper skill.
+hf_lookup.py — Hugging Face model survey + inspection for the red-hat-ai-sizing-skill skill.
 
 Stdlib only (urllib). Two sub-commands:
 
@@ -39,7 +39,7 @@ HF_API = "https://huggingface.co/api"
 HF_RAW = "https://huggingface.co"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ORIGINS_FILE = os.path.join(HERE, "..", "references", "org-origins.json")
-UA = "ai-use-case-hardware-mapper/1.0 (hf_lookup.py)"
+UA = "red-hat-ai-sizing-skill/1.0 (hf_lookup.py)"
 
 
 # ----------------------------------------------------------------------------- helpers

@@ -1,0 +1,95 @@
+{
+  "id": "RedHatAI/Qwen3.8-27B-NVFP4",
+  "author": "RedHatAI",
+  "origin": "US",
+  "license": "apache-2.0",
+  "license_name": null,
+  "license_link": null,
+  "gated": "no",
+  "pipeline_tag": null,
+  "library": null,
+  "base_model": [
+    "Qwen/Qwen3.8-27B"
+  ],
+  "downloads": 1230,
+  "likes": 0,
+  "last_modified": "2026-08-17",
+  "params_total_B": 19.87,
+  "params_active_B": 19.87,
+  "safetensors_dtypes": [
+    "BF16",
+    "F8_E4M3",
+    "U8"
+  ],
+  "supports_tools_hint": true,
+  "config_error": null,
+  "architecture": {
+    "kv_note": "hybrid Mamba/linear-attention model: only the attention layers hold KV cache; SSM state per sequence is small and roughly constant in context length",
+    "model_type": "qwen3_5_text",
+    "architectures": [
+      "Qwen3_5ForConditionalGeneration"
+    ],
+    "nested_text_config": "text_config",
+    "num_hidden_layers": 64,
+    "num_attention_heads": 24,
+    "num_key_value_heads": 4,
+    "head_dim": 256,
+    "hidden_size": 5120,
+    "attention_type": "GQA",
+    "mla": null,
+    "layers_full_attention": 16,
+    "layers_sliding_attention": 0,
+    "layers_mamba_or_linear": 48,
+    "sliding_window": null,
+    "max_position_embeddings": 262144,
+    "rope_scaling": {
+      "mrope_interleaved": true,
+      "mrope_section": [
+        11,
+        11,
+        10
+      ],
+      "partial_rotary_factor": 0.25,
+      "rope_theta": 10000000,
+      "rope_type": "default"
+    },
+    "vocab_size": 248320,
+    "intermediate_size": 17408,
+    "moe_intermediate_size": null,
+    "moe_shared_expert_intermediate_size": null,
+    "moe_latent_size": null,
+    "num_shared_experts": null,
+    "moe_layers": 64,
+    "ffn_factor": 3,
+    "is_moe": false,
+    "num_experts": null,
+    "experts_per_token": null,
+    "torch_dtype": "bfloat16",
+    "quantization": {
+      "method": "compressed-tensors",
+      "bits": 8,
+      "format": "mixed-precision",
+      "kv_cache_scheme": {
+        "actorder": null,
+        "block_structure": null,
+        "dynamic": false,
+        "group_size": null,
+        "num_bits": 8,
+        "observer": "static_minmax",
+        "observer_kwargs": {},
+        "scale_dtype": null,
+        "strategy": "tensor",
+        "symmetric": true,
+        "type": "float",
+        "zp_dtype": null
+      }
+    },
+    "tie_word_embeddings": false
+  },
+  "urls": {
+    "model_card": "https://huggingface.co/RedHatAI/Qwen3.8-27B-NVFP4",
+    "api": "https://huggingface.co/api/models/RedHatAI/Qwen3.8-27B-NVFP4",
+    "config": "https://huggingface.co/RedHatAI/Qwen3.8-27B-NVFP4/resolve/main/config.json",
+    "config_used": "https://huggingface.co/RedHatAI/Qwen3.8-27B-NVFP4/resolve/main/config.json"
+  }
+}

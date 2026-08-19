@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "skill_name": "ai-use-case-hardware-mapper",
+    "skill_name": "red-hat-ai-sizing-skill",
     "skill_path": "<path/to/skill>",
     "executor_model": "<model-name>",
     "analyzer_model": "<model-name>",

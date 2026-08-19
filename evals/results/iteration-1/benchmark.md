@@ -1,4 +1,4 @@
-# Skill Benchmark: ai-use-case-hardware-mapper
+# Skill Benchmark: red-hat-ai-sizing-skill
 
 **Model**: <model-name>
 **Date**: 2026-08-19T14:19:25Z

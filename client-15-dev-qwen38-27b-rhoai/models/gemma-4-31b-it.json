@@ -1,0 +1,75 @@
+{
+  "id": "google/gemma-4-31B-it",
+  "author": "google",
+  "origin": "US",
+  "license": "apache-2.0",
+  "license_name": null,
+  "license_link": "https://ai.google.dev/gemma/docs/gemma_4_license",
+  "gated": "no",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "base_model": [
+    "google/gemma-4-31B"
+  ],
+  "downloads": 9311525,
+  "likes": 3598,
+  "last_modified": "2026-07-20",
+  "params_total_B": 31.273,
+  "params_active_B": 31.273,
+  "safetensors_dtypes": [
+    "BF16"
+  ],
+  "supports_tools_hint": true,
+  "config_error": null,
+  "architecture": {
+    "kv_note": null,
+    "model_type": "gemma4_text",
+    "architectures": [
+      "Gemma4ForConditionalGeneration"
+    ],
+    "nested_text_config": "text_config",
+    "num_hidden_layers": 60,
+    "num_attention_heads": 32,
+    "num_key_value_heads": 16,
+    "head_dim": 256,
+    "hidden_size": 5376,
+    "attention_type": "GQA",
+    "mla": null,
+    "layers_full_attention": 10,
+    "layers_sliding_attention": 50,
+    "layers_mamba_or_linear": 0,
+    "sliding_window": 1024,
+    "max_position_embeddings": 262144,
+    "rope_scaling": {
+      "full_attention": {
+        "partial_rotary_factor": 0.25,
+        "rope_theta": 1000000.0,
+        "rope_type": "proportional"
+      },
+      "sliding_attention": {
+        "rope_theta": 10000.0,
+        "rope_type": "default"
+      }
+    },
+    "vocab_size": 262144,
+    "intermediate_size": 21504,
+    "moe_intermediate_size": null,
+    "moe_shared_expert_intermediate_size": null,
+    "moe_latent_size": null,
+    "num_shared_experts": null,
+    "moe_layers": 60,
+    "ffn_factor": 3,
+    "is_moe": false,
+    "num_experts": null,
+    "experts_per_token": null,
+    "torch_dtype": "bfloat16",
+    "quantization": null,
+    "tie_word_embeddings": true
+  },
+  "urls": {
+    "model_card": "https://huggingface.co/google/gemma-4-31B-it",
+    "api": "https://huggingface.co/api/models/google/gemma-4-31B-it",
+    "config": "https://huggingface.co/google/gemma-4-31B-it/resolve/main/config.json",
+    "config_used": "https://huggingface.co/google/gemma-4-31B-it/resolve/main/config.json"
+  }
+}

@@ -1,5 +1,5 @@
 ---
-name: ai-use-case-hardware-mapper
+name: red-hat-ai-sizing-skill
 description: Use when someone needs to size or right-size GPU/compute infrastructure for an AI workload — mapping a use case (chatbot, RAG assistant, AI-assisted development / code completion, agentic workflows with tool calling or MCP, batch summarisation, embeddings, fine-tuning) to the GPUs, node shapes, CPU/RAM/storage/network, concurrency envelope, and open-weight models required, on Red Hat OpenShift AI / vLLM / llm-d or any Kubernetes or cloud. Trigger on phrases like "how many GPUs do we need", "what hardware for 400 developers", "right-size the cluster", "will our 4x L40S handle this", "which model should we run and why", "size an inference cluster", "fine-tuning hardware", or any question about Hugging Face model licence/origin (US-only, no Chinese models, Apache-only) for a deployment — even when the user does not say "sizing".
 ---
 
