@@ -44,7 +44,7 @@ UA = "ai-use-case-hardware-mapper/1.0 (hf_lookup.py)"
 
 # ----------------------------------------------------------------------------- helpers
 def _get(url: str, token: str | None = None, retries: int = 3) -> Any:
-    """GET JSON (or text for .json raw files) with small retry/backoff. Raises urllib.error.HTTPError."""
+    """GET JSON (or text) with small retry/backoff. HTTP errors retain their status code."""
     headers = {"User-Agent": UA}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -60,13 +60,16 @@ def _get(url: str, token: str | None = None, retries: int = 3) -> Any:
                     return body
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503, 504) and attempt < retries - 1:
+                e.close()
                 time.sleep(1.5 * (attempt + 1))
                 last = e
                 continue
+            e.close()
             raise
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, TimeoutError) as e:
             last = e
-            time.sleep(1.5 * (attempt + 1))
+            if attempt < retries - 1:
+                time.sleep(1.5 * (attempt + 1))
     raise RuntimeError(f"request failed after retries: {url}: {last}")
 
 
@@ -74,35 +77,44 @@ def load_origins() -> dict[str, dict[str, str]]:
     try:
         with open(ORIGINS_FILE, encoding="utf-8") as f:
             return json.load(f).get("orgs", {})
-    except FileNotFoundError:
+    except (OSError, json.JSONDecodeError, AttributeError):
         return {}
 
 
 def origin_for(author: str | None, origins: dict[str, dict[str, str]]) -> str:
     if not author:
         return "UNKNOWN"
+    author = str(author).strip().split("/", 1)[0]
     row = origins.get(author)
-    if row:
+    if isinstance(row, dict):
         return row.get("country", "UNKNOWN")
     # case-insensitive fallback
     for k, v in origins.items():
-        if k.lower() == author.lower():
+        if isinstance(v, dict) and k.casefold() == author.casefold():
             return v.get("country", "UNKNOWN")
     return "UNKNOWN"
 
 
 def license_from(meta: dict[str, Any]) -> str:
     card = meta.get("cardData") or {}
+    if not isinstance(card, dict):
+        card = {}
     lic = card.get("license")
     if isinstance(lic, list):
-        lic = ",".join(lic)
-    if lic == "other" and card.get("license_name"):
+        lic = ",".join(str(item).strip() for item in lic if isinstance(item, str) and item.strip())
+    elif isinstance(lic, str):
+        lic = lic.strip()
+    else:
+        lic = None
+    if lic and lic.casefold() == "other" and card.get("license_name"):
         lic = f"other:{card.get('license_name')}"
     if not lic:
         for t in meta.get("tags", []) or []:
-            if isinstance(t, str) and t.startswith("license:"):
-                lic = t.split(":", 1)[1]
-                break
+            if isinstance(t, str) and t.casefold().startswith("license:"):
+                candidate = t.split(":", 1)[1].strip()
+                if candidate:
+                    lic = candidate
+                    break
     return lic or "UNKNOWN"
 
 
@@ -122,9 +134,18 @@ def params_from(meta: dict[str, Any]) -> float | None:
 
 def gated_str(meta: dict[str, Any]) -> str:
     g = meta.get("gated")
-    if g in (False, None, "false"):
+    if g is True:
+        return "yes"
+    if g is False or g is None:
         return "no"
-    return str(g)  # "auto" | "manual" | True
+    if isinstance(g, str):
+        value = g.strip()
+        if value.casefold() in ("", "false", "no", "none"):
+            return "no"
+        if value.casefold() in ("true", "yes"):
+            return "yes"
+        return value
+    return str(g)
 
 
 def fmt_int(n: Any) -> str:
@@ -137,6 +158,16 @@ def fmt_int(n: Any) -> str:
     if n >= 1_000:
         return f"{n/1e3:.0f}K"
     return str(n)
+
+
+def positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError("must be an integer") from e
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return parsed
 
 
 # ----------------------------------------------------------------------------- survey
@@ -165,6 +196,7 @@ def cmd_survey(a: argparse.Namespace) -> int:
     try:
         rows = _get(url, a.token)
     except urllib.error.HTTPError as e:
+        e.close()
         print(f"HF API error {e.code} for {url}", file=sys.stderr)
         return 3
     if not isinstance(rows, list):
@@ -173,6 +205,8 @@ def cmd_survey(a: argparse.Namespace) -> int:
 
     out = []
     for m in rows:
+        if not isinstance(m, dict):
+            continue
         mid = m.get("id") or m.get("modelId")
         author = m.get("author") or (mid.split("/")[0] if mid and "/" in mid else None)
         origin = origin_for(author, origins)
@@ -205,7 +239,7 @@ def cmd_survey(a: argparse.Namespace) -> int:
                 "downloads": m.get("downloads"),
                 "likes": m.get("likes"),
                 "last_modified": (m.get("lastModified") or "")[:10],
-                "tags": [t for t in (m.get("tags") or []) if not t.startswith(("license:", "region:", "arxiv:", "dataset:", "base_model:"))][:12],
+                "tags": [t for t in (m.get("tags") or []) if isinstance(t, str) and not t.startswith(("license:", "region:", "arxiv:", "dataset:", "base_model:"))][:12],
             }
         )
         if len(out) >= a.limit:
@@ -229,14 +263,28 @@ def cmd_survey(a: argparse.Namespace) -> int:
 
 # ----------------------------------------------------------------------------- inspect
 def _pick_text_config(cfg: dict[str, Any]) -> dict[str, Any]:
-    """VLMs/multimodal models nest the LLM config under text_config (Llama 4, Gemma 3, Mistral 3, ...)."""
+    """VLMs/multimodal models nest the LLM config under text_config (Llama 4, Gemma 4, Mistral 3, ...)."""
     for key in ("text_config", "language_config", "llm_config"):
-        if isinstance(cfg.get(key), dict) and cfg[key].get("num_hidden_layers"):
+        nested = cfg.get(key)
+        if isinstance(nested, dict) and any(
+            nested.get(field) is not None
+            for field in ("num_hidden_layers", "n_layer", "num_layers", "layer_types", "layers_block_type", "hybrid_override_pattern")
+        ):
             merged = dict(cfg)
-            merged.update(cfg[key])
+            merged.update(nested)
             merged["_nested_from"] = key
             return merged
     return cfg
+
+
+def _has_arch_config(cfg: Any) -> bool:
+    if not isinstance(cfg, dict):
+        return False
+    c = _pick_text_config(cfg)
+    return any(
+        c.get(field) is not None
+        for field in ("num_hidden_layers", "n_layer", "num_layers", "layer_types", "layers_block_type", "hybrid_override_pattern")
+    )
 
 
 def profile_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
@@ -246,36 +294,42 @@ def profile_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
     heads = c.get("num_attention_heads") or c.get("n_head")
     kv_heads = c.get("num_key_value_heads") or heads
     hidden = c.get("hidden_size") or c.get("n_embd")
-    head_dim = c.get("head_dim") or (int(hidden / heads) if hidden and heads else None)
+    qk_head_dim = (c.get("qk_nope_head_dim") or 0) + (c.get("qk_rope_head_dim") or 0)
+    head_dim = c.get("head_dim") or qk_head_dim or c.get("v_head_dim") or (int(hidden / heads) if hidden and heads else None)
     max_ctx = c.get("max_position_embeddings") or c.get("n_positions") or c.get("seq_length")
     sliding = c.get("sliding_window")
     layer_types = c.get("layer_types")  # gemma3 / gpt-oss / granite-4 hybrids: list per layer
-    attention_type = "MHA" if kv_heads == heads else ("MQA" if kv_heads == 1 else "GQA")
+    attention_type = None if heads is None else ("MHA" if kv_heads == heads else ("MQA" if kv_heads == 1 else "GQA"))
 
     n_full = n_sliding = n_attention = n_mamba = None
     if not isinstance(layer_types, list):
         layer_types = c.get("layers_block_type")  # Nemotron-H style: ["mamba","moe","attention",...]
-    if isinstance(layer_types, list) and layers:
+    if isinstance(layer_types, list) and layer_types:
+        # These fields are explicit per-block/per-layer layouts; their length is authoritative.
+        layers = len(layer_types)
         lt = [str(t).lower() for t in layer_types]
-        n_sliding = sum(1 for t in lt if "sliding" in t)
-        n_mamba = sum(1 for t in lt if "mamba" in t or "linear" in t or "ssm" in t)
+        n_sliding = sum(1 for t in lt if "sliding" in t or "chunked" in t)
+        n_mamba = sum(1 for t in lt if "mamba" in t or "linear" in t or "ssm" in t or t == "conv")
         n_attention = sum(1 for t in lt if "attention" in t and "linear" not in t)
-        n_full = n_attention - n_sliding
+        n_full = max(n_attention - n_sliding, 0)
     elif sliding and layers:
         # Mistral-style: all layers sliding; Gemma-2 style: every other layer. Use explicit pattern if present.
-        pattern = c.get("sliding_window_pattern") or c.get("layer_switch")
-        if pattern:
-            n_sliding = int(layers * (pattern - 1) / pattern) if isinstance(pattern, int) and pattern > 1 else layers
-            n_full = layers - n_sliding
-        elif c.get("use_sliding_window") is False:
+        pattern = c.get("sliding_window_pattern") or c.get("_sliding_window_pattern") or c.get("layer_switch")
+        if c.get("use_sliding_window") is False:
             n_full, n_sliding = layers, 0
+        elif isinstance(pattern, int) and not isinstance(pattern, bool) and pattern > 0:
+            # HF's legacy hybrid configs make each pattern-th layer full attention.
+            n_full = layers // pattern
+            n_sliding = layers - n_full
         else:
             n_full, n_sliding = 0, layers
     # Nemotron-H style hybrid pattern string e.g. "M-M-M*-M-M-M-M*..." (M=mamba, *=attention, -=MLP)
     hop = c.get("hybrid_override_pattern")
     if isinstance(hop, str):
+        if layers is None:
+            layers = len(hop)
         n_attention = hop.count("*")
-        n_mamba = hop.count("M")
+        n_mamba = hop.upper().count("M")
         n_full = n_attention
         n_sliding = 0
     # Jamba-style: attn_layer_period / attn_layer_offset
@@ -286,22 +340,30 @@ def profile_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
 
     # MLA (DeepSeek V2/V3/R1, Kimi K2): compressed KV per token per layer = kv_lora_rank + qk_rope_head_dim
     mla = None
-    if c.get("kv_lora_rank"):
+    if c.get("kv_lora_rank") is not None:
         mla = {"kv_lora_rank": c.get("kv_lora_rank"), "qk_rope_head_dim": c.get("qk_rope_head_dim")}
 
     # MoE
     n_experts = c.get("num_local_experts") or c.get("num_experts") or c.get("n_routed_experts") or c.get("moe_num_experts")
-    experts_per_tok = c.get("num_experts_per_tok") or c.get("moe_topk") or c.get("num_experts_per_token")
-    is_moe = bool(n_experts and n_experts > 1)
+    experts_per_tok = (
+        c.get("num_experts_per_tok")
+        or c.get("experts_per_token")
+        or c.get("moe_topk")
+        or c.get("num_experts_per_token")
+        or c.get("top_k_experts")
+    )
+    is_moe = isinstance(n_experts, (int, float)) and not isinstance(n_experts, bool) and n_experts > 1
 
     dtype = c.get("torch_dtype") or c.get("dtype")
-    qc = c.get("quantization_config") or {}
+    qc = c.get("quantization_config") or c.get("quantization") or {}
+    if not isinstance(qc, dict):
+        qc = {}
     quant = None
     if qc:
         quant = {
             "method": qc.get("quant_method"),
             "bits": qc.get("bits") or qc.get("weight_bits") or (qc.get("config_groups") or {}).get("group_0", {}).get("weights", {}).get("num_bits"),
-            "format": qc.get("format"),
+            "format": qc.get("format") or qc.get("fmt"),
             "kv_cache_scheme": qc.get("kv_cache_scheme"),
         }
         if qc.get("quant_method") == "mxfp4" or "mxfp4" in json.dumps(qc).lower():
@@ -312,10 +374,10 @@ def profile_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
     mt = str(c.get("model_type") or cfg.get("model_type") or "")
     if c.get("compress_ratios") or c.get("index_topk") or mt in ("deepseek_v4",):
         kv_note = "exotic attention (compressed/sparse KV); the standard KV formula does NOT apply — use vendor memory guidance and mark as UNVERIFIED"
-    elif n_mamba:
-        kv_note = "hybrid Mamba/linear-attention model: only the attention layers hold KV cache; SSM state per sequence is small and roughly constant in context length"
     elif mla:
         kv_note = "MLA: KV per token per layer = (kv_lora_rank + qk_rope_head_dim) * bytes, not 2*kv_heads*head_dim"
+    elif n_mamba:
+        kv_note = "hybrid Mamba/linear-attention model: only the attention layers hold KV cache; SSM state per sequence is small and roughly constant in context length"
 
     return {
         "kv_note": kv_note,
@@ -360,13 +422,13 @@ def estimate_active_params(total_B: float | None, prof: dict[str, Any]) -> float
     layers, hidden = prof.get("num_hidden_layers"), prof.get("hidden_size")
     inter = prof.get("moe_intermediate_size") or prof.get("intermediate_size")
     shared = prof.get("num_shared_experts") or 0
-    if not (n and k and layers and hidden and inter):
+    if not (n and k and layers and hidden and inter) or k > n:
         return None
     # Expert FFN params per expert per layer ≈ 3 * hidden * expert_inter (SwiGLU). Routed experts: n per layer.
     per_expert_layer = 3 * hidden * inter / 1e9
     routed_total = per_expert_layer * n * layers
     non_expert = max(total_B - routed_total - per_expert_layer * shared * layers, 0)
-    return round(non_expert + per_expert_layer * (k + shared) * layers, 2)
+    return round(min(total_B, non_expert + per_expert_layer * (k + shared) * layers), 2)
 
 
 def cmd_inspect(a: argparse.Namespace) -> int:
@@ -375,6 +437,7 @@ def cmd_inspect(a: argparse.Namespace) -> int:
     try:
         meta = _get(f"{HF_API}/models/{mid}", a.token)
     except urllib.error.HTTPError as e:
+        e.close()
         if e.code in (401, 403):
             print(f"{mid}: gated or private (HTTP {e.code}); set HF_TOKEN after accepting the licence on HF", file=sys.stderr)
             return 4
@@ -383,29 +446,47 @@ def cmd_inspect(a: argparse.Namespace) -> int:
             return 4
         print(f"HF API error {e.code} for {mid}", file=sys.stderr)
         return 3
+    if not isinstance(meta, dict):
+        print(f"unexpected API response for {mid}", file=sys.stderr)
+        return 3
 
     cfg: dict[str, Any] = {}
     cfg_err = None
     cfg_source = f"{HF_RAW}/{mid}/resolve/main/config.json"
+    fallback_reason = None
     try:
         raw = _get(cfg_source, a.token)
-        cfg = raw if isinstance(raw, dict) else {}
+        if _has_arch_config(raw):
+            cfg = raw
+        else:
+            fallback_reason = "returned no usable architecture config"
     except urllib.error.HTTPError as e:
-        cfg_err = f"config.json HTTP {e.code} (gated? set HF_TOKEN after accepting the licence)"
-        cfg = meta.get("config") or {}
+        e.close()
+        fallback_reason = f"HTTP {e.code}"
+
+    if fallback_reason:
+        cfg_err = f"config.json {fallback_reason} (gated? set HF_TOKEN after accepting the licence)"
+        api_cfg = meta.get("config")
+        if _has_arch_config(api_cfg):
+            cfg = api_cfg
+            cfg_source = f"{HF_API}/models/{mid}#config"
         # Fallback: un-gated community mirrors re-upload identical configs. Architecture numbers only —
         # licence/gating/origin still come from the ORIGINAL repo metadata above.
         if not a.no_mirror:
             name = mid.split("/", 1)[-1]
             for mirror_org in ("unsloth",):
                 try:
-                    raw = _get(f"{HF_RAW}/{mirror_org}/{name}/resolve/main/config.json", a.token)
-                    if isinstance(raw, dict) and (raw.get("num_hidden_layers") or raw.get("text_config")):
+                    mirror_url = f"{HF_RAW}/{mirror_org}/{name}/resolve/main/config.json"
+                    raw = _get(mirror_url, a.token)
+                    if _has_arch_config(raw):
                         cfg = raw
-                        cfg_source = f"{HF_RAW}/{mirror_org}/{name}/resolve/main/config.json"
-                        cfg_err = f"original config.json gated (HTTP {e.code}); architecture read from mirror {mirror_org}/{name} — verify against the original once you have a token"
+                        cfg_source = mirror_url
+                        cfg_err = f"original config.json {fallback_reason}; architecture read from mirror {mirror_org}/{name} — verify against the original once you have a token"
                         break
-                except Exception:
+                except urllib.error.HTTPError as mirror_error:
+                    mirror_error.close()
+                    continue
+                except RuntimeError:
                     continue
 
     # tool-calling hint: chat template mentions tools
@@ -429,6 +510,8 @@ def cmd_inspect(a: argparse.Namespace) -> int:
     prof = profile_from_config(cfg) if cfg else {}
     total_B = params_from(meta)
     card = meta.get("cardData") or {}
+    if not isinstance(card, dict):
+        card = {}
     result = {
         "id": mid,
         "author": author,
@@ -506,7 +589,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--min-params", type=float, help="billions")
     s.add_argument("--max-params", type=float, help="billions")
     s.add_argument("--sort", default="downloads", choices=["downloads", "likes", "trendingScore", "lastModified", "createdAt"])
-    s.add_argument("--limit", type=int, default=20)
+    s.add_argument("--limit", type=positive_int, default=20)
     s.add_argument("--format", default="table", choices=["table", "json"])
     s.set_defaults(func=cmd_survey)
 

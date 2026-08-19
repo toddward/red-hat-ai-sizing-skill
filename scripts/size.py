@@ -1,0 +1,1323 @@
+#!/usr/bin/env python3
+"""Deterministic GPU sizing calculator for inference, tuning, embeddings, and cost.
+
+Python 3.9+ and standard library only.  The implementation follows
+research/02-sizing-math.md; references/sizing-formulas.md is the operator-facing
+formula and caveat reference.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import math
+import os
+import subprocess
+import sys
+from dataclasses import asdict, dataclass
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+REFERENCES = os.path.join(ROOT, "references")
+GPU_CATALOG_FILE = os.path.join(REFERENCES, "gpu-catalog.json")
+MODEL_CATALOG_FILE = os.path.join(REFERENCES, "model-catalog.json")
+COST_DEFAULTS_FILE = os.path.join(REFERENCES, "cost-defaults.json")
+HF_LOOKUP = os.path.join(HERE, "hf_lookup.py")
+
+GB = 1_000_000_000
+GIB = 1 << 30
+
+# Defaults from research/02-sizing-math.md section 3.3 unless noted.
+DEFAULT_GPU_MEM_UTIL = 0.90
+DEFAULT_DECODE_MBU = 0.50  # Round-1 review default; UNVERIFIED sensitivity 0.35-0.65.
+DEFAULT_DECODE_MFU = 0.40  # UNVERIFIED planning default for the decode roofline.
+DEFAULT_PREFILL_MFU = 0.40  # UNVERIFIED planning default; sensitivity 0.25-0.60.
+DEFAULT_TRAIN_MFU = 0.30  # Section 5.5 worked-example planning factor.
+DEFAULT_CAPACITY_UTIL = 0.70  # Queueing target rho, section 3.3.
+DEFAULT_HEADROOM = 0.20  # Required by implementation brief; explicit vs gpu-calc 1.20.
+DEFAULT_REPLICAS_MIN = 2  # Implementation brief production-HA default.
+DEFAULT_FRAMEWORK_OVERHEAD_GB = 0.0  # Section 2.1: profile it; 0 avoids double-counting u.
+DEFAULT_MOE_ROUTING_OVERHEAD = 0.0  # No portable value in report; override after measurement.
+DEFAULT_LORA_RANK = 16  # Section 5.4 worked examples.
+DEFAULT_BURST_RESERVE = 1.30  # references/use-case-profiles.md concurrency equations.
+
+# Section 3.1/3.3 says TP efficiency must be measured.  These are explicitly
+# UNVERIFIED sensitivity defaults, ending at the report's 0.85 planning value.
+DEFAULT_TP_EFFICIENCY = {1: 1.00, 2: 0.95, 4: 0.90, 8: 0.85}
+
+# Section 2.1 physical payload fallbacks.  Scales, padding, and unquantised
+# components require a checkpoint profile and are not hidden in these values.
+WEIGHT_BYTES = {
+    "fp16": 2.0,
+    "bf16": 2.0,
+    "fp8": 1.0,
+    "int8": 1.0,
+    "int4": 0.5,
+    "nvfp4": 4.5 / 8.0,
+    "mxfp4": 4.25 / 8.0,
+}
+KV_BYTES = {"fp16": 2.0, "fp8": 1.0, "int8": 1.0}
+
+# Built-in fallback values are dense peaks.  Sources are included per row and
+# repeated in references/sizing-formulas.md.  Vendor sparse figures were halved.
+FALLBACK_GPUS: Dict[str, Dict[str, Any]] = {
+    "H100-80GB": {
+        "memory_gb": 80.0,
+        "mem_bw_tbps": 3.35,
+        "fp16_dense_tflops": 989.5,
+        "fp8_dense_tflops": 1979.0,
+        "fp4_dense_tflops": 0.0,
+        "nvlink_gbps": 900.0,
+        "form_factor": "SXM",
+        "gpus_per_node_default": 8,
+        "source": "https://www.nvidia.com/en-us/data-center/h100/",
+    },
+    "H200-141GB": {
+        "memory_gb": 141.0,
+        "mem_bw_tbps": 4.8,
+        "fp16_dense_tflops": 989.5,
+        "fp8_dense_tflops": 1979.0,
+        "fp4_dense_tflops": 0.0,
+        "nvlink_gbps": 900.0,
+        "form_factor": "SXM",
+        "gpus_per_node_default": 8,
+        "source": "https://www.nvidia.com/en-us/data-center/h200/",
+    },
+    "L40S-48GB": {
+        "memory_gb": 48.0,
+        "mem_bw_tbps": 0.864,
+        "fp16_dense_tflops": 362.05,
+        "fp8_dense_tflops": 733.0,
+        "fp4_dense_tflops": 0.0,
+        "nvlink_gbps": 0.0,
+        "form_factor": "PCIe",
+        "gpus_per_node_default": 4,
+        "source": "https://www.nvidia.com/en-us/data-center/l40s/",
+    },
+    "A100-80GB": {
+        "memory_gb": 80.0,
+        "mem_bw_tbps": 2.039,
+        "fp16_dense_tflops": 312.0,
+        "fp8_dense_tflops": 0.0,
+        "fp4_dense_tflops": 0.0,
+        "nvlink_gbps": 600.0,
+        "form_factor": "SXM",
+        "gpus_per_node_default": 8,
+        "source": "https://www.nvidia.com/en-us/data-center/a100/",
+    },
+    "B200-180GB": {
+        "memory_gb": 180.0,
+        "mem_bw_tbps": 8.0,
+        "fp16_dense_tflops": 2250.0,
+        "fp8_dense_tflops": 4500.0,
+        "fp4_dense_tflops": 9000.0,
+        "nvlink_gbps": 1800.0,
+        "form_factor": "SXM",
+        "gpus_per_node_default": 8,
+        "source": "https://www.nvidia.com/en-us/data-center/b200/",
+    },
+    "MI300X-192GB": {
+        "memory_gb": 192.0,
+        "mem_bw_tbps": 5.3,
+        "fp16_dense_tflops": 1307.4,
+        "fp8_dense_tflops": 2614.9,
+        "fp4_dense_tflops": 0.0,
+        "nvlink_gbps": 896.0,
+        "form_factor": "OAM",
+        "gpus_per_node_default": 8,
+        "source": "https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html",
+    },
+}
+
+
+# A: values copied from references/use-case-profiles.md.  Numeric aliases are
+# deliberately explicit so an agent can discover valid names in --help.
+USE_CASES: Dict[str, Dict[str, Any]] = {
+    "internal-chatbot": dict(input_tokens=1000, output_tokens=250, context=8000,
+                              prefix_hit=0.35, ttft_slo_s=2.0, tok_s_per_user=20.0,
+                              active_fraction=0.10, requests_per_hour=4.0,
+                              residence_s=12.0, calls_per_task=1.0, fanout=1.0),
+    "rag": dict(input_tokens=6000, output_tokens=300, context=32000,
+                prefix_hit=0.25, ttft_slo_s=3.0, tok_s_per_user=20.0,
+                active_fraction=0.10, requests_per_hour=3.0,
+                residence_s=18.0, calls_per_task=1.0, fanout=1.0),
+    "customer-support": dict(input_tokens=2000, output_tokens=400, context=8000,
+                             prefix_hit=0.55, ttft_slo_s=2.0, tok_s_per_user=20.0,
+                             active_fraction=0.15, requests_per_hour=8.0,
+                             residence_s=14.75, calls_per_task=1.0, fanout=1.0),
+    "ide-fim": dict(input_tokens=1500, output_tokens=64, context=8000,
+                    prefix_hit=0.50, ttft_slo_s=0.30, tok_s_per_user=50.0,
+                    active_fraction=0.25, requests_per_hour=30.0,
+                    residence_s=1.56, calls_per_task=1.0, fanout=1.0),
+    "developer-chat": dict(input_tokens=6000, output_tokens=500, context=64000,
+                           prefix_hit=0.40, ttft_slo_s=2.0, tok_s_per_user=25.0,
+                           active_fraction=0.15, requests_per_hour=4.0,
+                           residence_s=21.96, calls_per_task=1.0, fanout=1.0),
+    "agentic-coding": dict(input_tokens=32000, output_tokens=1000, context=128000,
+                           prefix_hit=0.775, ttft_slo_s=5.0, tok_s_per_user=15.0,
+                           active_fraction=0.15, requests_per_hour=0.5,
+                           residence_s=55.0, calls_per_task=30.0, fanout=2.0),
+    "agentic-workflow": dict(input_tokens=16000, output_tokens=1000, context=128000,
+                             prefix_hit=0.55, ttft_slo_s=5.0, tok_s_per_user=15.0,
+                             active_fraction=0.10, requests_per_hour=1.0,
+                             residence_s=30.0, calls_per_task=12.0, fanout=3.0),
+    "summarization": dict(input_tokens=8000, output_tokens=500, context=64000,
+                          prefix_hit=0.50, ttft_slo_s=15.0, tok_s_per_user=1000.0 / 150.0,
+                          active_fraction=None, requests_per_hour=None,
+                          residence_s=None, calls_per_task=1.0, fanout=1.0),
+    "classification": dict(input_tokens=512, output_tokens=16, context=2000,
+                           prefix_hit=0.90, ttft_slo_s=0.25, tok_s_per_user=None,
+                           active_fraction=None, requests_per_hour=None,
+                           residence_s=None, calls_per_task=1.0, fanout=1.0),
+    "embeddings": dict(input_tokens=512, output_tokens=0, context=512,
+                       prefix_hit=0.0, ttft_slo_s=0.10, tok_s_per_user=None,
+                       active_fraction=0.10, requests_per_hour=10.0,
+                       residence_s=0.10, calls_per_task=1.0, fanout=1.0),
+    "image": dict(input_tokens=2000, output_tokens=200, context=16000,
+                  prefix_hit=0.25, ttft_slo_s=5.0, tok_s_per_user=15.0,
+                  active_fraction=0.05, requests_per_hour=2.0,
+                  residence_s=10.0, calls_per_task=1.0, fanout=1.0),
+    "speech": dict(input_tokens=100, output_tokens=100, context=200,
+                   prefix_hit=0.0, ttft_slo_s=1.0, tok_s_per_user=None,
+                   active_fraction=0.05, requests_per_hour=120.0,
+                   residence_s=3.0, calls_per_task=1.0, fanout=1.0),
+}
+
+USE_CASE_ALIASES = {
+    "chat": "internal-chatbot", "internal-chat": "internal-chatbot", "qa": "internal-chatbot",
+    "rag-assistant": "rag", "rag-knowledge-assistant": "rag",
+    "support": "customer-support", "customer-support-bot": "customer-support",
+    "code-completion": "ide-fim", "inline-completion": "ide-fim", "fim": "ide-fim",
+    "coding-chat": "developer-chat", "developer": "developer-chat",
+    "agent": "agentic-workflow", "agentic": "agentic-workflow",
+    "batch": "summarization", "summarisation": "summarization",
+    "embedding-search": "embeddings", "embedding": "embeddings",
+    "vision": "image", "short-speech": "speech",
+}
+
+
+class CalculatorError(Exception):
+    """A user-actionable deterministic input error."""
+
+
+@dataclass
+class ModelSpec:
+    name: str
+    params_total_b: float
+    params_active_b: float
+    layers: int = 0
+    attention_heads: int = 0
+    kv_heads: int = 0
+    head_dim: int = 0
+    full_layers: int = 0
+    sliding_layers: int = 0
+    sliding_window: int = 0
+    mamba_layers: int = 0
+    mla_rank: int = 0
+    mla_rope: int = 0
+    hidden_size: int = 0
+    intermediate_size: int = 0
+    max_context: int = 0
+    is_moe: bool = False
+    num_experts: int = 0
+    experts_per_token: int = 0
+    native_precision: str = "bf16"
+    kv_note: str = ""
+    source: str = "manual"
+
+
+def _number(value: Any, default: float = 0.0) -> float:
+    try:
+        if value is None:
+            return default
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _integer(value: Any, default: int = 0) -> int:
+    try:
+        if value is None:
+            return default
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _read_json(path: str) -> Dict[str, Any]:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except FileNotFoundError:
+        raise CalculatorError("file not found: %s" % path)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise CalculatorError("cannot read JSON %s: %s" % (path, exc))
+    if not isinstance(data, dict):
+        raise CalculatorError("JSON root must be an object: %s" % path)
+    return data
+
+
+def _native_precision(row: Dict[str, Any], arch: Dict[str, Any]) -> str:
+    quant = arch.get("quantization") or row.get("quantization") or {}
+    method = str(quant.get("method") or "").lower()
+    bits = _number(quant.get("bits"), 0)
+    if "mxfp4" in method:
+        return "mxfp4"
+    if "nvfp4" in method:
+        return "nvfp4"
+    if "fp8" in method:
+        return "fp8"
+    if "int8" in method or bits == 8:
+        return "int8"
+    if any(x in method for x in ("awq", "gptq", "int4", "4bit")) or (bits and bits <= 4):
+        return "int4"
+    dtype = str(arch.get("torch_dtype") or row.get("torch_dtype") or "").lower()
+    if "bfloat16" in dtype or "bf16" in dtype:
+        return "bf16"
+    if "float16" in dtype or "fp16" in dtype:
+        return "fp16"
+    return "bf16"
+
+
+def model_from_profile(row: Dict[str, Any], source: str = "profile") -> ModelSpec:
+    """Convert hf_lookup inspect output or a catalog row to ModelSpec."""
+    if "model" in row and isinstance(row.get("model"), dict):
+        row = row["model"]
+    arch = row.get("architecture") if isinstance(row.get("architecture"), dict) else row
+    total = _number(row.get("params_total_B", row.get("params_B")), 0)
+    documented = row.get("params_active_B_documented")
+    active = _number(documented if documented is not None else row.get("params_active_B"), total)
+    layers = _integer(arch.get("num_hidden_layers"), 0)
+    full = _integer(arch.get("layers_full_attention"), layers)
+    sliding = _integer(arch.get("layers_sliding_attention"), 0)
+    mamba = _integer(arch.get("layers_mamba_or_linear"), 0)
+    if full + sliding + mamba == 0 and layers:
+        full = layers
+    mla = arch.get("mla") or {}
+    return ModelSpec(
+        name=str(row.get("id") or row.get("name") or arch.get("model_type") or "profile-model"),
+        params_total_b=total,
+        params_active_b=active or total,
+        layers=layers,
+        attention_heads=_integer(arch.get("num_attention_heads"), 0),
+        kv_heads=_integer(arch.get("num_key_value_heads"), 0),
+        head_dim=_integer(arch.get("head_dim"), 0),
+        full_layers=full,
+        sliding_layers=sliding,
+        sliding_window=_integer(arch.get("sliding_window"), 0),
+        mamba_layers=mamba,
+        mla_rank=_integer(mla.get("kv_lora_rank"), 0),
+        mla_rope=_integer(mla.get("qk_rope_head_dim"), 0),
+        hidden_size=_integer(arch.get("hidden_size"), 0),
+        intermediate_size=_integer(arch.get("intermediate_size"), 0),
+        max_context=_integer(arch.get("max_position_embeddings"), 0),
+        is_moe=bool(arch.get("is_moe")),
+        num_experts=_integer(arch.get("num_experts"), 0),
+        experts_per_token=_integer(arch.get("experts_per_token"), 0),
+        native_precision=_native_precision(row, arch),
+        kv_note=str(arch.get("kv_note") or ""),
+        source=source,
+    )
+
+
+def load_model_catalog() -> Dict[str, Dict[str, Any]]:
+    try:
+        data = _read_json(MODEL_CATALOG_FILE)
+    except CalculatorError:
+        return {}
+    models = data.get("models", data)
+    return models if isinstance(models, dict) else {}
+
+
+def inspect_hf_model(model_id: str) -> Dict[str, Any]:
+    command = [sys.executable, HF_LOOKUP, "inspect", model_id, "--format", "json"]
+    try:
+        proc = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True, check=False)
+    except OSError as exc:
+        raise CalculatorError("cannot run hf_lookup.py: %s" % exc)
+    if proc.returncode:
+        detail = proc.stderr.strip() or "exit %d" % proc.returncode
+        raise CalculatorError("Hugging Face lookup failed for %s: %s" % (model_id, detail))
+    try:
+        result = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise CalculatorError("hf_lookup.py returned invalid JSON: %s" % exc)
+    if not isinstance(result, dict):
+        raise CalculatorError("hf_lookup.py returned a non-object profile")
+    return result
+
+
+def resolve_model(args: argparse.Namespace, allow_architectureless: bool = False) -> ModelSpec:
+    if getattr(args, "profile", None):
+        spec = model_from_profile(_read_json(args.profile), "profile:%s" % args.profile)
+    elif getattr(args, "model", None):
+        catalog = load_model_catalog()
+        if args.model in catalog:
+            spec = model_from_profile(catalog[args.model], "references/model-catalog.json")
+        else:
+            spec = model_from_profile(inspect_hf_model(args.model), "scripts/hf_lookup.py")
+    elif getattr(args, "params_b", None) is not None:
+        layers = _integer(getattr(args, "layers", 0), 0)
+        sliding = _integer(getattr(args, "sliding_layers", 0), 0)
+        mamba = _integer(getattr(args, "mamba_layers", 0), 0)
+        full_arg = getattr(args, "full_layers", None)
+        full = _integer(full_arg, max(layers - sliding - mamba, 0))
+        active = _number(getattr(args, "active_params_b", None), args.params_b)
+        kv_heads = _integer(getattr(args, "kv_heads", 0), 0)
+        head_dim = _integer(getattr(args, "head_dim", 0), 0)
+        attn_heads = _integer(getattr(args, "attention_heads", 0), kv_heads)
+        hidden = _integer(getattr(args, "hidden_size", 0), attn_heads * head_dim)
+        spec = ModelSpec(
+            name=getattr(args, "model_name", None) or "manual-%.3gB" % args.params_b,
+            params_total_b=float(args.params_b), params_active_b=active,
+            layers=layers, attention_heads=attn_heads, kv_heads=kv_heads,
+            head_dim=head_dim, full_layers=full, sliding_layers=sliding,
+            sliding_window=_integer(getattr(args, "sliding_window", 0), 0),
+            mamba_layers=mamba, mla_rank=_integer(getattr(args, "mla_rank", 0), 0),
+            mla_rope=_integer(getattr(args, "mla_rope", 0), 0),
+            hidden_size=hidden,
+            intermediate_size=_integer(getattr(args, "intermediate_size", 0), 0),
+            max_context=_integer(getattr(args, "max_position_embeddings", 0), 0),
+            is_moe=active < float(args.params_b), source="manual",
+        )
+    else:
+        raise CalculatorError("choose one model source: --model, --profile, or --params-b")
+    if spec.params_total_b <= 0:
+        raise CalculatorError("model profile is missing a positive total parameter count")
+    if not allow_architectureless:
+        if spec.layers <= 0:
+            raise CalculatorError("model profile is missing num_hidden_layers/--layers")
+        if not (spec.mla_rank and spec.mla_rope) and (spec.kv_heads <= 0 or spec.head_dim <= 0):
+            raise CalculatorError("model profile needs KV heads/head dimension or MLA dimensions")
+    return spec
+
+
+def load_gpu_catalog() -> Tuple[Dict[str, Dict[str, Any]], str, bool]:
+    try:
+        data = _read_json(GPU_CATALOG_FILE)
+    except CalculatorError:
+        return dict(FALLBACK_GPUS), "built-in fallback", True
+    rows = data.get("gpus", data)
+    if not isinstance(rows, dict) or not rows:
+        return dict(FALLBACK_GPUS), "built-in fallback", True
+    normalized: Dict[str, Dict[str, Any]] = {}
+    for key, value in rows.items():
+        if not isinstance(value, dict):
+            continue
+        row = dict(value)
+        row.setdefault("gpus_per_node_default", 4 if any(x in key.upper() for x in ("L40S", "L4", "RTX")) else 8)
+        row.setdefault("source", "references/gpu-catalog.json")
+        normalized[str(key)] = row
+    return normalized, "references/gpu-catalog.json", False
+
+
+def get_gpu(key: str, catalog: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    if key not in catalog:
+        raise CalculatorError("unknown GPU %s; available: %s" % (key, ", ".join(sorted(catalog))))
+    row = dict(catalog[key])
+    for required in ("memory_gb", "mem_bw_tbps", "fp16_dense_tflops"):
+        if _number(row.get(required), -1) < 0:
+            raise CalculatorError("GPU %s is missing %s" % (key, required))
+    row["key"] = key
+    return row
+
+
+def precision_bytes(precision: str, kv: bool = False) -> float:
+    table = KV_BYTES if kv else WEIGHT_BYTES
+    if precision not in table:
+        raise CalculatorError("unsupported %s precision: %s" % ("KV" if kv else "weight", precision))
+    return table[precision]
+
+
+def kv_bytes_per_token(model: ModelSpec, kv_precision: str = "fp16") -> int:
+    """Logical short-context KV bytes/token across all attention layers."""
+    b = precision_bytes(kv_precision, kv=True)
+    attention_layers = model.full_layers + model.sliding_layers
+    if model.mla_rank and model.mla_rope:
+        return int((model.mla_rank + model.mla_rope) * attention_layers * b)
+    return int(2 * attention_layers * model.kv_heads * model.head_dim * b)
+
+
+def kv_cache_bytes_for_context(model: ModelSpec, context: int, kv_precision: str = "fp16",
+                               tp: int = 1, pp: int = 1, per_rank: bool = False) -> int:
+    """KV bytes for one request; exact logical layer sum from report section 2."""
+    if context < 0 or tp <= 0 or pp <= 0:
+        raise CalculatorError("context, TP, and PP must be non-negative/positive")
+    b = precision_bytes(kv_precision, kv=True)
+    full_layers = int(math.ceil(float(model.full_layers) / pp)) if per_rank else model.full_layers
+    sliding_layers = int(math.ceil(float(model.sliding_layers) / pp)) if per_rank else model.sliding_layers
+    if model.mla_rank and model.mla_rope:
+        # Current MLA latent is replicated over TP; pipeline parallelism partitions layers.
+        return int((model.mla_rank + model.mla_rope) * b *
+                   ((full_layers * context) +
+                    (sliding_layers * min(context, model.sliding_window or context))))
+    heads = max(1, int(math.ceil(float(model.kv_heads) / tp))) if per_rank else model.kv_heads
+    retained = full_layers * context
+    retained += sliding_layers * min(context, model.sliding_window or context)
+    return int(2 * heads * model.head_dim * b * retained)
+
+
+def kv_formula(model: ModelSpec, context: int, kv_precision: str, tp: int, pp: int) -> str:
+    b = precision_bytes(kv_precision, kv=True)
+    if model.mla_rank and model.mla_rope:
+        base = "MLA: (%d+%d)*%.4g*(%d*%d" % (
+            model.mla_rank, model.mla_rope, b, model.full_layers, context)
+    else:
+        base = "GQA/MHA/MQA: 2*%d*%d*%.4g*(%d*%d" % (
+            model.kv_heads, model.head_dim, b, model.full_layers, context)
+    if model.sliding_layers:
+        base += "+%d*min(%d,%d)" % (model.sliding_layers, context, model.sliding_window or context)
+    base += ")"
+    if model.mamba_layers:
+        base += "; + %d Mamba/linear states UNVERIFIED/omitted (profile lacks physical state shapes)" % model.mamba_layers
+    if tp > model.kv_heads and not (model.mla_rank and model.mla_rope):
+        base += "; TP>%d replicates KV heads" % model.kv_heads
+    if pp > 1:
+        base += "; layers partitioned over PP=%d for rank-fit" % pp
+    return base
+
+
+def users_per_replica(kv_pool_bytes_per_rank: float, kv_bytes_per_request_per_rank: float) -> int:
+    if kv_pool_bytes_per_rank <= 0 or kv_bytes_per_request_per_rank <= 0:
+        return 0
+    return max(0, int(math.floor(kv_pool_bytes_per_rank / kv_bytes_per_request_per_rank)))
+
+
+def _tp_efficiency(tp: int, override: Optional[float]) -> float:
+    if override is not None:
+        return override
+    return DEFAULT_TP_EFFICIENCY.get(tp, DEFAULT_TP_EFFICIENCY[8])
+
+
+def _gpu_compute_tflops(gpu: Dict[str, Any], precision: str) -> float:
+    if precision in ("fp16", "bf16"):
+        return _number(gpu.get("fp16_dense_tflops"), 0)
+    if precision in ("int4", "nvfp4", "mxfp4") and _number(gpu.get("fp4_dense_tflops"), 0) > 0:
+        return _number(gpu.get("fp4_dense_tflops"), 0)
+    fp8 = _number(gpu.get("fp8_dense_tflops"), 0)
+    return fp8 if fp8 > 0 else _number(gpu.get("fp16_dense_tflops"), 0)
+
+
+def _max_true(limit: int, predicate: Any) -> int:
+    if limit <= 0 or not predicate(1):
+        return 0
+    lo, hi = 1, limit
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if predicate(mid):
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
+def _workload(args: argparse.Namespace) -> Dict[str, Any]:
+    name = getattr(args, "use_case", None)
+    profile: Dict[str, Any] = {}
+    canonical = None
+    if name:
+        canonical = USE_CASE_ALIASES.get(name, name)
+        if canonical not in USE_CASES:
+            raise CalculatorError("unknown use case %s; available: %s" % (name, ", ".join(sorted(USE_CASES))))
+        profile = USE_CASES[canonical]
+    input_tokens = getattr(args, "input_tokens", None)
+    output_tokens = getattr(args, "output_tokens", None)
+    input_tokens = int(input_tokens if input_tokens is not None else profile.get("input_tokens", 1000))
+    output_tokens = int(output_tokens if output_tokens is not None else profile.get("output_tokens", 250))
+    context = getattr(args, "context", None)
+    context = int(context if context is not None else profile.get("context", input_tokens + output_tokens))
+    if context < input_tokens + output_tokens:
+        raise CalculatorError("--context must be at least --input-tokens + --output-tokens")
+    prefix_hit = getattr(args, "prefix_hit", None)
+    prefix_hit = float(prefix_hit if prefix_hit is not None else profile.get("prefix_hit", 0.0))
+    if not 0 <= prefix_hit <= 1:
+        raise CalculatorError("--prefix-hit must be between 0 and 1")
+    ttft = getattr(args, "ttft_slo_s", None)
+    ttft = float(ttft if ttft is not None else profile.get("ttft_slo_s")) if (ttft is not None or profile.get("ttft_slo_s") is not None) else None
+    tpot = getattr(args, "tpot_slo_ms", None)
+    user_tps = getattr(args, "tok_s_per_user", None)
+    user_tps = float(user_tps if user_tps is not None else profile.get("tok_s_per_user")) if (user_tps is not None or profile.get("tok_s_per_user") is not None) else None
+    if tpot is not None:
+        tpot_tps = 1000.0 / float(tpot)
+        user_tps = max(user_tps or 0.0, tpot_tps)
+    concurrent_arg = getattr(args, "concurrent", None)
+    total_users = getattr(args, "total_users", None)
+    note = None
+    raw_concurrent = None
+    if concurrent_arg is not None:
+        concurrent = int(concurrent_arg)
+    elif total_users is not None:
+        if not profile or profile.get("active_fraction") is None:
+            raise CalculatorError("--total-users requires a use case with a population-to-concurrency default")
+        raw_concurrent = (float(total_users) * profile["active_fraction"] * profile["requests_per_hour"] *
+                          profile["calls_per_task"] * profile["fanout"] * profile["residence_s"] / 3600.0)
+        concurrent = int(math.ceil(raw_concurrent * DEFAULT_BURST_RESERVE))
+        note = ("A: derived with Little's law from total population and embedded use-case defaults; "
+                "raw %.4f, then 1.30 burst reserve => %d. Replace with timestamped telemetry."
+                % (raw_concurrent, concurrent))
+    else:
+        concurrent = 1
+    if concurrent <= 0:
+        raise CalculatorError("concurrency must be positive")
+    avg_context_arg = getattr(args, "avg_context", None)
+    avg_context = float(avg_context_arg if avg_context_arg is not None
+                        else input_tokens + output_tokens / 2.0)
+    if avg_context <= 0 or avg_context > context:
+        raise CalculatorError("--avg-context must be positive and no larger than --context")
+    return {
+        "use_case": canonical or "manual", "input_tokens": input_tokens,
+        "output_tokens": output_tokens, "context": context, "prefix_hit": prefix_hit,
+        "avg_context": avg_context,
+        "ttft_slo_s": ttft, "tpot_slo_ms": float(tpot) if tpot is not None else None,
+        "tok_s_per_user": user_tps, "concurrent": concurrent,
+        "raw_concurrent": raw_concurrent, "concurrency_note": note,
+    }
+
+
+def _validate_factors(args: argparse.Namespace) -> None:
+    for name in ("gpu_mem_util", "decode_mbu", "decode_mfu", "prefill_mfu",
+                 "training_mfu", "target_util"):
+        value = getattr(args, name, None)
+        if value is not None and not 0 < value <= 1:
+            raise CalculatorError("--%s must be in (0,1]" % name.replace("_", "-"))
+    if getattr(args, "headroom", 0) < 0:
+        raise CalculatorError("--headroom cannot be negative")
+    if getattr(args, "moe_routing_overhead", 0) < 0:
+        raise CalculatorError("--moe-routing-overhead cannot be negative")
+
+
+def _inference_point(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, Any],
+                     weight_precision: str, kv_precision: str, tp: int, pp: int,
+                     args: argparse.Namespace) -> Dict[str, Any]:
+    _validate_factors(args)
+    if tp not in (1, 2, 4, 8):
+        raise CalculatorError("TP must be one of 1,2,4,8")
+    gpu_mem_util = float(args.gpu_mem_util)
+    framework_gb = float(args.framework_overhead_gb)
+    weight_bytes = model.params_total_b * GB * precision_bytes(weight_precision)
+    active_weight_bytes = model.params_active_b * GB * precision_bytes(weight_precision)
+    ranks = tp * pp
+    weight_per_rank = weight_bytes / ranks
+    budget_per_rank = _number(gpu["memory_gb"]) * GB * gpu_mem_util
+    framework_per_rank = framework_gb * GB
+    kv_pool_per_rank = budget_per_rank - framework_per_rank - weight_per_rank
+    kv_req_logical = kv_cache_bytes_for_context(model, workload["context"], kv_precision)
+    kv_req_rank = kv_cache_bytes_for_context(model, workload["context"], kv_precision,
+                                             tp=tp, pp=pp, per_rank=True)
+    users_memory = users_per_replica(kv_pool_per_rank, kv_req_rank)
+    physical_kv_per_replica = kv_req_rank * ranks
+    memory_fits_one = users_memory >= 1
+
+    tp_eff = _tp_efficiency(tp, args.tp_efficiency)
+    decode_mbu = float(args.decode_mbu)
+    prefill_mfu = float(args.prefill_mfu)
+    moe_factor = 1.0 + (float(args.moe_routing_overhead) if model.is_moe else 0.0)
+    aggregate_bw = _number(gpu["mem_bw_tbps"]) * 1e12 * ranks * decode_mbu * tp_eff
+
+    def decode_at(batch: int) -> Tuple[float, float, float]:
+        if batch <= 0 or aggregate_bw <= 0:
+            return 0.0, 0.0, math.inf
+        if model.is_moe:
+            # Conservative union upper bound from report section 3.1 when component
+            # weight maps/routing traces are unavailable.
+            weight_step = min(weight_bytes, active_weight_bytes * batch) * moe_factor
+        else:
+            weight_step = weight_bytes
+        bytes_step = weight_step + physical_kv_per_replica * batch
+        step_s = bytes_step / aggregate_bw
+        return batch / step_s, 1.0 / step_s, step_s
+
+    peak = _gpu_compute_tflops(gpu, weight_precision)
+    aggregate_compute = peak * 1e12 * ranks * prefill_mfu * tp_eff
+    flops_per_prefill_token = 2.0 * model.params_active_b * GB * moe_factor
+    prefill_tok_s = aggregate_compute / flops_per_prefill_token if flops_per_prefill_token > 0 else 0.0
+    effective_input = workload["input_tokens"] * (1.0 - workload["prefix_hit"])
+    ttft_one = effective_input / prefill_tok_s if prefill_tok_s > 0 else math.inf
+
+    required_tps = workload.get("tok_s_per_user")
+    if required_tps:
+        users_decode = _max_true(users_memory, lambda b: decode_at(b)[1] >= required_tps)
+    else:
+        users_decode = users_memory
+    ttft_slo = workload.get("ttft_slo_s")
+    if ttft_slo is not None and effective_input > 0:
+        users_prefill = min(users_memory, int(math.floor(ttft_slo * prefill_tok_s / effective_input)))
+        users_prefill = max(0, users_prefill)
+    else:
+        users_prefill = users_memory
+    users_slo = min(users_memory, users_decode, users_prefill)
+    batch_for_metrics = max(1, min(users_memory or 1, workload["concurrent"]))
+    decode_tok_s, per_user_tps, step_s = decode_at(batch_for_metrics)
+
+    constraint_caps = {"memory": users_memory, "decode": users_decode, "prefill": users_prefill}
+    binding = min(constraint_caps, key=lambda key: constraint_caps[key])
+    overhead_gb = ((_number(gpu["memory_gb"]) * (1.0 - gpu_mem_util) + framework_gb) * ranks)
+    return {
+        "tp": tp, "pp": pp, "gpus_per_replica": ranks,
+        "weight_precision": weight_precision, "kv_precision": kv_precision,
+        "weights_gb": weight_bytes / GB, "weights_gib": weight_bytes / GIB,
+        "weights_gb_per_rank": weight_per_rank / GB,
+        "overhead_gb_per_replica": overhead_gb,
+        "framework_overhead_gb_per_rank": framework_gb,
+        "kv_bytes_per_token": kv_bytes_per_token(model, kv_precision),
+        "kv_bytes_per_token_effective_at_context": (kv_req_logical / workload["context"] if workload["context"] else 0),
+        "kv_formula": kv_formula(model, workload["context"], kv_precision, tp, pp),
+        "kv_gb_per_request_logical": kv_req_logical / GB,
+        "kv_gb_per_request_physical_replica": physical_kv_per_replica / GB,
+        "kv_gb_per_request_per_rank": kv_req_rank / GB,
+        "usable_kv_pool_gb_per_replica": max(0.0, kv_pool_per_rank * ranks / GB),
+        "usable_kv_pool_gb_per_rank": max(0.0, kv_pool_per_rank / GB),
+        "users_per_replica_memory": users_memory,
+        "decode_tok_s_per_replica": decode_tok_s,
+        "decode_tok_s_per_user_at_batch": per_user_tps,
+        "decode_batch_for_metric": batch_for_metrics,
+        "modeled_tpot_ms_at_batch": step_s * 1000.0,
+        "prefill_tok_s_per_replica": prefill_tok_s,
+        "modeled_ttft_s_one_request": ttft_one,
+        "effective_prefill_tokens_after_prefix_hit": effective_input,
+        "users_per_replica_decode_slo": users_decode,
+        "users_per_replica_prefill_slo": users_prefill,
+        "users_per_replica_slo": users_slo,
+        "binding_constraint": binding,
+        "memory_fits_one_request": memory_fits_one,
+        "tp_efficiency": tp_eff, "decode_mbu": decode_mbu,
+        "prefill_mfu": prefill_mfu, "moe_routing_overhead": moe_factor - 1.0,
+    }
+
+
+def choose_tp(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, Any],
+              weight_precision: str, kv_precision: str, pp: int,
+              gpus_per_node: int, args: argparse.Namespace) -> Tuple[int, Dict[str, Any], List[Dict[str, Any]]]:
+    attempts = []
+    requested = str(args.tp)
+    options = [int(requested)] if requested != "auto" else [1, 2, 4, 8]
+    options = [x for x in options if x <= gpus_per_node]
+    if not options:
+        raise CalculatorError("no TP candidate fits the --gpus-per-node domain")
+    for tp in options:
+        point = _inference_point(model, gpu, workload, weight_precision, kv_precision, tp, pp, args)
+        attempts.append({"tp": tp, "fits_one_request": point["memory_fits_one_request"],
+                         "users_per_replica_memory": point["users_per_replica_memory"],
+                         "weights_gb_per_rank": point["weights_gb_per_rank"],
+                         "usable_kv_pool_gb_per_rank": point["usable_kv_pool_gb_per_rank"]})
+        if point["memory_fits_one_request"]:
+            return tp, point, attempts
+    raise CalculatorError("model plus one request does not fit any allowed TP within one node")
+
+
+def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any],
+                        gpu_catalog_source: str) -> Dict[str, Any]:
+    workload = _workload(args)
+    if model.max_context and workload["context"] > model.max_context:
+        raise CalculatorError("served context %d exceeds model profile maximum %d" %
+                              (workload["context"], model.max_context))
+    weight_precision = args.weight_precision or model.native_precision
+    kv_precision = args.kv_precision
+    gpus_per_node = args.gpus_per_node or _integer(gpu.get("gpus_per_node_default"), 8)
+    tp, point, attempts = choose_tp(model, gpu, workload, weight_precision, kv_precision,
+                                    args.pp, gpus_per_node, args)
+    plan_concurrent = int(math.ceil(workload["concurrent"] * (1.0 + args.headroom)))
+    cap_memory = point["users_per_replica_memory"]
+    cap_decode = point["users_per_replica_decode_slo"]
+    cap_prefill = point["users_per_replica_prefill_slo"]
+    replicas_memory = int(math.ceil(float(plan_concurrent) / cap_memory)) if cap_memory else None
+    replicas_decode = int(math.ceil(float(plan_concurrent) / cap_decode)) if cap_decode else None
+    replicas_prefill = int(math.ceil(float(plan_concurrent) / cap_prefill)) if cap_prefill else None
+    infeasible = []
+    if not cap_memory:
+        infeasible.append("memory: one request does not fit")
+    if workload.get("tok_s_per_user") and not cap_decode:
+        infeasible.append("decode SLO: one request is slower than the target")
+    if workload.get("ttft_slo_s") is not None and not cap_prefill:
+        infeasible.append("prefill SLO: one request exceeds TTFT")
+    if infeasible:
+        replicas = None
+        gpus_total = None
+        nodes = None
+        binding = "infeasible"
+        final_batch = 0
+    else:
+        needs = {
+            "memory": replicas_memory or 0,
+            "decode": replicas_decode or 0,
+            "prefill": replicas_prefill or 0,
+            "production_ha": int(args.replicas_min),
+        }
+        binding = max(needs, key=lambda key: needs[key])
+        replicas = max(needs.values())
+        gpus_total = replicas * point["gpus_per_replica"]
+        nodes = int(math.ceil(float(gpus_total) / gpus_per_node))
+        final_batch = int(math.ceil(float(plan_concurrent) / replicas))
+    point.update({
+        "command": "inference", "model": model.name, "model_source": model.source,
+        "gpu": gpu["key"], "gpu_catalog_source": gpu_catalog_source,
+        "gpu_memory_gb": _number(gpu["memory_gb"]), "gpus_per_node": gpus_per_node,
+        "workload": workload, "concurrent_before_headroom": workload["concurrent"],
+        "headroom": args.headroom, "planned_concurrent": plan_concurrent,
+        "replicas_memory": replicas_memory, "replicas_decode_slo": replicas_decode,
+        "replicas_prefill_slo": replicas_prefill, "replicas_min": args.replicas_min,
+        "replicas": replicas, "gpus": gpus_total, "nodes": nodes,
+        "binding_constraint": binding, "concurrent_per_replica_final": final_batch,
+        "status": "infeasible" if infeasible else "analytic planning estimate",
+        "infeasible_reasons": infeasible, "tp_attempts": attempts,
+        "assumption_status": "UNVERIFIED throughput factors; benchmark before purchase",
+    })
+    if args.explain:
+        point["explain"] = [
+            "weights = %.6gB params * %.6g bytes = %.6g GB" %
+            (model.params_total_b, precision_bytes(weight_precision), point["weights_gb"]),
+            point["kv_formula"] + " = %.6g GB logical/request" % point["kv_gb_per_request_logical"],
+            "rank KV pool = %.6g*%.3f - %.6g weights - %.6g framework = %.6g GB" %
+            (_number(gpu["memory_gb"]), args.gpu_mem_util, point["weights_gb_per_rank"],
+             args.framework_overhead_gb, point["usable_kv_pool_gb_per_rank"]),
+            "memory users/replica = floor(rank KV pool / rank KV request) = %d" % cap_memory,
+            "decode step = (distinct weight bytes + batch*KV bytes)/(aggregate BW*MBU*TP efficiency)",
+            "prefill tok/s = GPU dense FLOP/s*MFU*TP efficiency/(2*active params)",
+            "prefix hit %.3f affects prefill compute only, not active KV memory" % workload["prefix_hit"],
+            "planned concurrency = ceil(%d*(1+%.3f)) = %d" %
+            (workload["concurrent"], args.headroom, plan_concurrent),
+            "replicas = max(memory=%s, decode=%s, prefill=%s, HA=%d) = %s" %
+            (replicas_memory, replicas_decode, replicas_prefill, args.replicas_min, replicas),
+        ]
+    return point
+
+
+def calculate_fit(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any],
+                  gpu_catalog_source: str) -> Dict[str, Any]:
+    workload = _workload(args)
+    weight_precision = args.weight_precision or model.native_precision
+    gpn = args.gpus_per_node or _integer(gpu.get("gpus_per_node_default"), 8)
+    options: List[Dict[str, Any]] = []
+    for tp in (1, 2, 4, 8):
+        if tp > min(args.gpus, gpn):
+            continue
+        point = _inference_point(model, gpu, workload, weight_precision, args.kv_precision,
+                                 tp, args.pp, args)
+        replicas_existing = args.gpus // (tp * args.pp)
+        options.append({
+            "tp": tp, "pp": args.pp, "fits": point["memory_fits_one_request"],
+            "replicas_on_existing_gpus": replicas_existing,
+            "max_concurrent_memory_per_replica": point["users_per_replica_memory"],
+            "slo_breaks_above_concurrency_per_replica": point["users_per_replica_slo"],
+            "max_concurrent_memory_total": point["users_per_replica_memory"] * replicas_existing,
+            "max_concurrent_slo_total": point["users_per_replica_slo"] * replicas_existing,
+            "saturates_first": point["binding_constraint"],
+        })
+    feasible = [x for x in options if x["fits"]]
+    requested = str(args.tp)
+    if requested == "auto":
+        selected = feasible[0] if feasible else None
+    else:
+        selected = next((x for x in feasible if x["tp"] == int(requested)), None)
+    result: Dict[str, Any] = {
+        "command": "fit", "model": model.name, "gpu": gpu["key"],
+        "gpu_catalog_source": gpu_catalog_source, "existing_gpus": args.gpus,
+        "gpus_per_node": gpn, "context": workload["context"],
+        "feasible_tp_options": [x["tp"] for x in feasible], "tp_options": options,
+        "selected": selected, "what_saturates_first": selected["saturates_first"] if selected else "memory fit",
+        "status": "fits" if selected else "does not fit",
+    }
+    if args.explain:
+        result["explain"] = [
+            "Each TP option is restricted to min(existing GPUs, GPUs/node).",
+            "For each option, per-rank weights + one context-sized request must fit VRAM*gpu_mem_util.",
+            "SLO break concurrency is min(memory, decode-SLO, prefill-SLO users/replica).",
+        ]
+    return result
+
+
+def finetune_bytes_per_param(method: str = "full", optimizer: str = "adamw") -> float:
+    """Persistent trainable state bytes/parameter for the selected trainable set.
+
+    The implementation brief's required ~16 B full-FT test uses BF16 weights and
+    gradients, FP32 master weights, and two FP32 Adam moments: 2+2+4+8=16.
+    This is within the report's documented 16-18 B range; FP32 gradients are 18.
+    """
+    if method not in ("full", "lora", "qlora"):
+        raise CalculatorError("unknown fine-tuning method: %s" % method)
+    if optimizer == "adamw":
+        return 16.0
+    if optimizer == "adamw8bit":
+        return 10.0  # UNVERIFIED planning payload: 2+2+4+2; measure metadata/paging.
+    raise CalculatorError("unknown optimizer: %s" % optimizer)
+
+
+def _adapter_params(model: ModelSpec, rank: int) -> Tuple[float, str]:
+    h, inter, layers = model.hidden_size, model.intermediate_size, model.layers
+    if h and inter and layers:
+        q_out = model.attention_heads * model.head_dim if model.attention_heads and model.head_dim else h
+        kv_out = model.kv_heads * model.head_dim if model.kv_heads and model.head_dim else h
+        per_layer = rank * ((h + q_out) + 2 * (h + kv_out) + (q_out + h) + 3 * (h + inter))
+        return float(per_layer * layers), "exact q/k/v/o + gate/up/down dimensions from profile"
+    return model.params_total_b * GB * 0.005, "UNVERIFIED fallback: adapters=0.5% of base parameters"
+
+
+def _activation_bytes(model: ModelSpec, seq_len: int, batch: int,
+                      grad_checkpointing: bool) -> Tuple[float, str]:
+    h = model.hidden_size or (model.attention_heads * model.head_dim) or (model.kv_heads * model.head_dim)
+    heads = model.attention_heads or model.kv_heads
+    if not (h and heads and model.layers):
+        raise CalculatorError("fine-tuning activation math needs hidden size, attention heads, and layers")
+    if grad_checkpointing:
+        return float(2 * seq_len * batch * h * model.layers), "2*s*b*h*L checkpoint floor"
+    value = model.layers * seq_len * batch * h * (34 + 5 * heads * seq_len / float(h))
+    return float(value), "pre-FlashAttention no-checkpoint activation estimate"
+
+
+def calculate_finetune(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any],
+                       gpu_catalog_source: str) -> Dict[str, Any]:
+    _validate_factors(args)
+    budget = _number(gpu["memory_gb"]) * GB * args.gpu_mem_util
+    activation, activation_basis = _activation_bytes(model, args.seq_len, args.batch_per_gpu,
+                                                     args.grad_checkpointing)
+    train_state_bpp = finetune_bytes_per_param(args.method, args.optimizer)
+    adapter_params = 0.0
+    adapter_basis = "not applicable"
+    if args.method == "full":
+        persistent = model.params_total_b * GB * train_state_bpp
+        base_checkpoint = model.params_total_b * GB * 2.0
+        trainable_params = model.params_total_b * GB
+    else:
+        adapter_params, adapter_basis = _adapter_params(model, args.lora_rank)
+        if args.method == "qlora":
+            base_checkpoint = model.params_total_b * GB * (4.127 / 8.0)
+        else:
+            precision = args.weight_precision or "bf16"
+            base_checkpoint = model.params_total_b * GB * precision_bytes(precision)
+        persistent = base_checkpoint + adapter_params * train_state_bpp
+        trainable_params = adapter_params
+    available_for_sharded = budget - activation - args.framework_overhead_gb * GB
+    if available_for_sharded <= 0:
+        minimum = None
+        per_gpu = None
+    else:
+        minimum = max(1, int(math.ceil(persistent / available_for_sharded)))
+        per_gpu = persistent / minimum + activation + args.framework_overhead_gb * GB
+    recommended = minimum
+    peak = _number(gpu.get("fp16_dense_tflops"), 0)
+    flops_multiplier = 6.0 if args.method == "full" else 4.0
+    flops_per_token = flops_multiplier * model.params_total_b * GB
+    tokens_s_per_gpu = peak * 1e12 * args.training_mfu / flops_per_token if flops_per_token else 0
+    total_tokens = args.tokens * args.epochs
+    wall_hours = (total_tokens / (tokens_s_per_gpu * recommended) / 3600.0
+                  if tokens_s_per_gpu and recommended else None)
+    checkpoint = (model.params_total_b * GB * 2.0 if args.method == "full" else adapter_params * 2.0)
+    result: Dict[str, Any] = {
+        "command": "finetune", "model": model.name, "model_source": model.source,
+        "gpu": gpu["key"], "gpu_catalog_source": gpu_catalog_source,
+        "method": args.method, "optimizer": args.optimizer,
+        "state_bytes_per_trainable_param": train_state_bpp,
+        "base_checkpoint_gb": base_checkpoint / GB,
+        "adapter_params": int(adapter_params), "adapter_basis": adapter_basis,
+        "trainable_params": int(trainable_params),
+        "persistent_state_gb_total": persistent / GB,
+        "activation_gb_per_gpu": activation / GB, "activation_basis": activation_basis,
+        "gpu_memory_budget_gb": budget / GB,
+        "minimum_gpus_fsdp_zero3": minimum, "recommended_gpus": recommended,
+        "memory_gb_per_gpu_at_minimum": per_gpu / GB if per_gpu is not None else None,
+        "training_mfu": args.training_mfu, "training_flops_per_token": flops_per_token,
+        "estimated_tokens_s_per_gpu": tokens_s_per_gpu,
+        "dataset_tokens_all_epochs": total_tokens, "estimated_wall_clock_hours": wall_hours,
+        "checkpoint_size_gb": checkpoint / GB,
+        "host_ram_note": "A: stage at least 2x base checkpoint plus dataloader/runtime; measure trainer peak.",
+        "storage_note": "A: reserve base checkpoint plus at least three output/checkpoint generations.",
+        "status": "analytic lower bound; activation/kernel/collective peaks require profiling",
+    }
+    if args.explain:
+        result["explain"] = [
+            "persistent state = %.6g GB" % (persistent / GB),
+            "activation = %s = %.6g GB/rank" % (activation_basis, activation / GB),
+            "min N solves persistent/N + activation + framework <= %.6g GB" % (budget / GB),
+            "time = tokens*epochs/(N*per-GPU tokens/s); %gP FLOPs/token approximation" % flops_multiplier,
+        ]
+    return result
+
+
+def calculate_embed(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any],
+                    gpu_catalog_source: str) -> Dict[str, Any]:
+    if args.avg_tokens <= 0:
+        raise CalculatorError("--avg-tokens must be positive")
+    # Report section 6: Granite 311M = 1,828 docs/s on one H100 at batch 1024,
+    # seq 512.  Scaling by params, tokens, and dense FLOPs is UNVERIFIED.
+    base_rate = 1828.0
+    rate = base_rate * (0.311 / model.params_total_b) * (512.0 / args.avg_tokens)
+    rate *= _number(gpu.get("fp16_dense_tflops"), 0) / 989.5
+    ingestion_required = None
+    ingestion_gpus = 0
+    if args.chunks:
+        if not args.deadline_hours:
+            raise CalculatorError("--chunks requires --deadline-hours")
+        ingestion_required = args.chunks / (args.deadline_hours * 3600.0)
+        ingestion_gpus = int(math.ceil(ingestion_required / rate)) if rate else 0
+    query_gpus = int(math.ceil(args.qps / rate)) if args.qps and rate else 0
+    required_rate = max(ingestion_required or 0.0, args.qps or 0.0)
+    cpu_verdict = ("CPU-only candidate; benchmark required" if required_rate <= 50.0
+                   else "GPU recommended by analytic rate; benchmark CPU separately")
+    result: Dict[str, Any] = {
+        "command": "embed", "model": model.name, "params_b": model.params_total_b,
+        "gpu": gpu["key"], "gpu_catalog_source": gpu_catalog_source,
+        "avg_tokens": args.avg_tokens, "sequences_s_per_gpu": rate,
+        "throughput_basis": ("UNVERIFIED scaling from Granite 311M: 1,828 docs/s on H100, "
+                             "batch 1,024, sequence 512; scales inversely with params/tokens and by dense FLOPs"),
+        "chunks": args.chunks, "deadline_hours": args.deadline_hours,
+        "ingestion_required_sequences_s": ingestion_required,
+        "gpus_for_ingestion_deadline": ingestion_gpus,
+        "query_qps": args.qps, "gpus_for_query_qps": query_gpus,
+        "gpus_required": max(ingestion_gpus, query_gpus),
+        "cpu_only_verdict": cpu_verdict,
+        "cpu_threshold_basis": "A: 50 seq/s screen, near the cited gte-large CPU benchmark; measure locally.",
+    }
+    if args.explain:
+        result["explain"] = [
+            "seq/s = 1828*(0.311/%.6g)*(512/%d)*(%.6g/989.5) = %.6g" %
+            (model.params_total_b, args.avg_tokens, _number(gpu.get("fp16_dense_tflops"), 0), rate),
+            "ingestion GPUs = ceil(chunks/(deadline*3600)/seq_s_per_gpu)",
+            "query GPUs = ceil(qps/seq_s_per_gpu)",
+        ]
+    return result
+
+
+def _load_cost_data() -> Optional[Dict[str, Any]]:
+    try:
+        return _read_json(COST_DEFAULTS_FILE)
+    except CalculatorError:
+        return None
+
+
+def calculate_cost(args: argparse.Namespace) -> Dict[str, Any]:
+    data = _load_cost_data()
+    if data is None:
+        return {"command": "cost", "status": "cost data unavailable"}
+    meta = data.get("_meta") or {}
+    date = str(meta.get("retrieved") or "UNKNOWN")
+    hours = args.hours_per_month if args.hours_per_month is not None else _number(meta.get("hours_per_month"), 730)
+    cloud = (data.get("cloud_on_demand_per_gpu_hour") or {}).get(args.gpu, {})
+    providers = [args.provider] if args.provider else sorted(cloud)
+    discounts = data.get("reserved_discounts") or {}
+    d1 = _number((discounts.get("1yr") or {}).get("typical_pct"), 30) / 100.0
+    d3 = _number((discounts.get("3yr") or {}).get("typical_pct"), 50) / 100.0
+    onprem = data.get("on_prem") or {}
+    purchase = ((onprem.get("gpu_purchase_usd") or {}).get(args.gpu) or {})
+    purchase_per_gpu = purchase.get("usd")
+    capex = _number(purchase_per_gpu, 0) * args.gpus
+    power_rows = onprem.get("node_power_w") or {}
+    if args.gpu in ("H100-80GB", "H200-141GB"):
+        node_watts = _number((power_rows.get("dgx-h100-h200-8gpu") or {}).get("watts"), 0) * args.gpus / 8.0
+    elif args.gpu == "B200-180GB":
+        node_watts = _number((power_rows.get("dgx-b200-8gpu") or {}).get("watts"), 0) * args.gpus / 8.0
+    else:
+        key = {"L40S-48GB": "l40s-tdp"}.get(args.gpu)
+        node_watts = _number((power_rows.get(key) or {}).get("watts"), 0) * args.gpus if key else 0
+    pue = _number(onprem.get("pue_default"), 1.54)
+    electricity = _number(onprem.get("electricity_usd_per_kwh_default"), 0.0871)
+    power_year = node_watts / 1000.0 * pue * 8760.0 * electricity
+    tco_year = capex / args.years + power_year if capex else None
+    rows: List[Dict[str, Any]] = []
+    for provider in providers:
+        entry = cloud.get(provider) or {}
+        rate = entry.get("usd")
+        if rate is None:
+            continue
+        rate = float(rate)
+        od_month = args.gpus * rate * hours * args.utilization
+        r1_month = args.gpus * rate * (1.0 - d1) * 730.0
+        r3_month = args.gpus * rate * (1.0 - d3) * 730.0
+        crossover = (tco_year / (args.gpus * 8760.0 * rate)) if tco_year and args.gpus else None
+        rows.append({
+            "provider": provider, "usd_per_gpu_hour": rate,
+            "instance": entry.get("instance"), "region": entry.get("region"),
+            "url": entry.get("url"), "on_demand_monthly_usd": od_month,
+            "one_year_reserved_monthly_usd": r1_month,
+            "three_year_reserved_monthly_usd": r3_month,
+            "crossover_utilization": crossover,
+        })
+    result: Dict[str, Any] = {
+        "command": "cost", "status": "indicative, %s" % date, "retrieved": date,
+        "gpu": args.gpu, "gpus": args.gpus, "hours_per_month": hours,
+        "on_demand_uptime_fraction": args.utilization, "cloud": rows,
+        "reserved_discount_1yr": d1, "reserved_discount_3yr": d3,
+        "on_prem_years": args.years, "on_prem_gpu_capex_usd": capex if capex else None,
+        "on_prem_power_usd_per_year": power_year if node_watts else None,
+        "on_prem_tco_usd_per_year": tco_year,
+        "on_prem_monthly_usd": tco_year / 12.0 if tco_year else None,
+        "on_prem_usd_per_gpu_hour_at_utilization": (
+            tco_year / (args.gpus * 8760.0 * args.utilization)
+            if tco_year and args.gpus and args.utilization else None),
+        "on_prem_note": (purchase.get("note") or "purchase price unavailable") +
+                          "; excludes host not represented in GPU price, support, colo, ops, software.",
+    }
+    if args.provider and not rows:
+        result["status_detail"] = "no priced row for provider %s" % args.provider
+    if args.explain:
+        result["explain"] = [
+            "OD monthly = GPUs*rate*hours_per_month*uptime_fraction.",
+            "Reserved monthly = GPUs*OD_rate*(1-discount)*730; bills 24/7.",
+            "On-prem annual = GPU capex/years + facility kW*8760*electricity; quote fields default zero.",
+            "Crossover u = on-prem annual/(GPUs*8760*cloud rate).",
+        ]
+    return result
+
+
+def calculate_gpus(args: argparse.Namespace, catalog: Dict[str, Dict[str, Any]],
+                   catalog_source: str) -> Dict[str, Any]:
+    rows = []
+    for key in sorted(catalog):
+        row = catalog[key]
+        rows.append({
+            "key": key, "memory_gb": row.get("memory_gb"),
+            "mem_bw_tbps": row.get("mem_bw_tbps"),
+            "fp16_dense_tflops": row.get("fp16_dense_tflops"),
+            "fp8_dense_tflops": row.get("fp8_dense_tflops"),
+            "fp4_dense_tflops": row.get("fp4_dense_tflops"),
+            "nvlink_gbps": row.get("nvlink_gbps"), "form_factor": row.get("form_factor"),
+            "source": row.get("source"),
+        })
+    result: Dict[str, Any] = {"command": "gpus", "catalog_source": catalog_source, "gpus": rows}
+    if args.explain:
+        result["explain"] = ["Dense compute peaks are used; sparse vendor peaks are not treated as dense."]
+    return result
+
+
+def _display_value(value: Any) -> str:
+    if value is None:
+        return "unavailable"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, float):
+        if math.isinf(value):
+            return "infinite"
+        return "%.6g" % value
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"))
+    return str(value)
+
+
+def _flatten(data: Any, prefix: str = "") -> Iterable[Tuple[str, Any]]:
+    if isinstance(data, dict):
+        for key, value in data.items():
+            name = "%s.%s" % (prefix, key) if prefix else str(key)
+            if isinstance(value, dict):
+                yield from _flatten(value, name)
+            elif isinstance(value, list) and value and all(isinstance(x, dict) for x in value):
+                for index, item in enumerate(value):
+                    yield from _flatten(item, "%s[%d]" % (name, index))
+            else:
+                yield name, value
+    else:
+        yield prefix or "value", data
+
+
+def render(result: Dict[str, Any], output_format: str) -> str:
+    if output_format == "json":
+        return json.dumps(result, indent=2, sort_keys=True)
+    if output_format == "md":
+        lines = ["| Metric | Value |", "|---|---:|"]
+        for key, value in _flatten(result):
+            shown = _display_value(value).replace("|", "\\|").replace("\n", " ")
+            lines.append("| `%s` | %s |" % (key, shown))
+        return "\n".join(lines)
+    lines = ["sizing calculator: %s" % result.get("command", "result")]
+    for key, value in _flatten(result):
+        lines.append("%s: %s" % (key, _display_value(value)))
+    return "\n".join(lines)
+
+
+def _add_output_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--format", choices=("text", "json", "md"), default="text",
+                        help="Output as readable text, deterministic JSON, or a Markdown table.")
+    parser.add_argument("--explain", action="store_true",
+                        help="Include equations with the selected values substituted.")
+
+
+def _add_model_args(parser: argparse.ArgumentParser, architecture: bool = True) -> None:
+    parser.add_argument("--model", help="Hugging Face id; use model catalog first, then hf_lookup.py.")
+    parser.add_argument("--profile", help="Saved JSON output from `hf_lookup.py inspect`.")
+    parser.add_argument("--params-b", type=float, help="Manual total parameters in billions.")
+    parser.add_argument("--active-params-b", type=float, help="Manual active parameters/token in billions.")
+    parser.add_argument("--model-name", help="Label for a manual model.")
+    if architecture:
+        parser.add_argument("--layers", type=int, help="Manual hidden-layer count.")
+        parser.add_argument("--attention-heads", type=int, help="Manual query-head count.")
+        parser.add_argument("--kv-heads", type=int, help="Manual KV-head count.")
+        parser.add_argument("--head-dim", type=int, help="Manual attention head dimension.")
+        parser.add_argument("--full-layers", type=int, help="Manual full-attention layer count.")
+        parser.add_argument("--sliding-layers", type=int, default=0, help="Manual sliding-attention layer count.")
+        parser.add_argument("--sliding-window", type=int, default=0, help="Sliding-window retained tokens.")
+        parser.add_argument("--mamba-layers", type=int, default=0, help="Mamba/linear recurrent layers.")
+        parser.add_argument("--mla-rank", type=int, default=0, help="MLA compressed KV LoRA rank.")
+        parser.add_argument("--mla-rope", type=int, default=0, help="MLA RoPE key dimension.")
+        parser.add_argument("--hidden-size", type=int, help="Hidden width; required for training activation math.")
+        parser.add_argument("--intermediate-size", type=int, help="MLP width; used for exact LoRA count.")
+        parser.add_argument("--max-position-embeddings", type=int, help="Manual model context limit.")
+
+
+def _add_gpu_args(parser: argparse.ArgumentParser, compare: bool = False) -> None:
+    parser.add_argument("--gpu", default="H100-80GB", help="GPU catalog key (default H100-80GB).")
+    if compare:
+        parser.add_argument("--compare-gpus", help="Comma-separated GPU keys for the same workload.")
+    parser.add_argument("--gpus-per-node", type=int,
+                        help="TP domain/node width; default 8, or 4 for L40S/L4/RTX Pro.")
+
+
+def _add_precision_args(parser: argparse.ArgumentParser, include_kv: bool = True) -> None:
+    parser.add_argument("--weight-precision", choices=tuple(WEIGHT_BYTES),
+                        help="Physical weight payload; default model native quantization, else BF16.")
+    if include_kv:
+        parser.add_argument("--kv-precision", choices=tuple(KV_BYTES), default="fp16",
+                            help="KV cache precision (default fp16).")
+
+
+def _add_parallel_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--tp", choices=("auto", "1", "2", "4", "8"), default="auto",
+                        help="Tensor parallel degree; auto picks smallest one-request fit within a node.")
+    parser.add_argument("--pp", type=int, default=1, help="Pipeline parallel degree (default 1).")
+    parser.add_argument("--replicas-min", type=int, default=DEFAULT_REPLICAS_MIN,
+                        help="Production HA floor (default 2; set 1 for non-HA experiments).")
+    parser.add_argument("--headroom", type=float, default=DEFAULT_HEADROOM,
+                        help="Concurrency reserve added before replica rounding (default 0.20).")
+    parser.add_argument("--gpu-mem-util", type=float, default=DEFAULT_GPU_MEM_UTIL,
+                        help="Engine memory budget fraction (default 0.90).")
+
+
+def _add_workload_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--use-case", help="Use-case defaults: %s." % ", ".join(sorted(USE_CASES)))
+    parser.add_argument("--concurrent", type=int, help="Peak in-flight model requests.")
+    parser.add_argument("--total-users", type=int,
+                        help="Derive concurrency with embedded Little's-law use-case defaults.")
+    parser.add_argument("--input-tokens", type=int, help="Input tokens/model call.")
+    parser.add_argument("--output-tokens", type=int, help="Generated tokens/model call.")
+    parser.add_argument("--context", type=int, help="Maximum served resident context; must cover ISL+OSL.")
+    parser.add_argument("--prefix-hit", type=float,
+                        help="Expected prefill token-hit fraction 0..1; does not reduce active KV memory.")
+    parser.add_argument("--ttft-slo-s", type=float, help="Time-to-first-token objective in seconds.")
+    parser.add_argument("--tpot-slo-ms", type=float, help="Time-per-output-token objective in milliseconds.")
+    parser.add_argument("--tok-s-per-user", type=float, help="Minimum decode tokens/s per active user.")
+
+
+def _add_realism_args(parser: argparse.ArgumentParser, training: bool = False) -> None:
+    parser.add_argument("--framework-overhead-gb", type=float, default=DEFAULT_FRAMEWORK_OVERHEAD_GB,
+                        help="Profiled extra non-weight memory per rank; default 0 because gpu-mem-util reserves 10%%.")
+    if training:
+        parser.add_argument("--training-mfu", type=float, default=DEFAULT_TRAIN_MFU,
+                            help="UNVERIFIED training MFU planning value (default 0.30).")
+    else:
+        parser.add_argument("--decode-mbu", type=float, default=DEFAULT_DECODE_MBU,
+                            help="UNVERIFIED achieved HBM fraction (default 0.40).")
+        parser.add_argument("--prefill-mfu", type=float, default=DEFAULT_PREFILL_MFU,
+                            help="UNVERIFIED achieved dense FLOP fraction (default 0.40).")
+        parser.add_argument("--moe-routing-overhead", type=float, default=DEFAULT_MOE_ROUTING_OVERHEAD,
+                            help="Extra MoE traffic/compute fraction; default 0, override from benchmark.")
+        parser.add_argument("--tp-efficiency", type=float,
+                            help="Override TP efficiency; defaults 1:1.00, 2:.95, 4:.90, 8:.85.")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Deterministic AI GPU calculator. All analytic throughput values are UNVERIFIED until benchmarked.",
+        epilog="Examples: size.py inference --model meta-llama/Llama-3.3-70B-Instruct --gpu H100-80GB --concurrent 60 --context 16384; size.py gpus --format md",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    inference = sub.add_parser("inference", help="Size inference memory, SLO throughput, replicas, GPUs, and nodes.")
+    _add_model_args(inference); _add_gpu_args(inference, compare=True); _add_precision_args(inference)
+    _add_parallel_args(inference); _add_workload_args(inference); _add_realism_args(inference); _add_output_args(inference)
+
+    fit = sub.add_parser("fit", help="Evaluate TP and SLO capacity on an existing GPU count.")
+    _add_model_args(fit); _add_gpu_args(fit); _add_precision_args(fit)
+    _add_parallel_args(fit); _add_workload_args(fit); _add_realism_args(fit); _add_output_args(fit)
+    fit.add_argument("--gpus", type=int, required=True, help="Existing physical GPU count.")
+
+    tune = sub.add_parser("finetune", help="Size full, LoRA, or QLoRA tuning with FSDP/ZeRO-3.")
+    _add_model_args(tune); _add_gpu_args(tune); _add_precision_args(tune, include_kv=False)
+    tune.add_argument("--gpu-mem-util", type=float, default=DEFAULT_GPU_MEM_UTIL)
+    tune.add_argument("--method", choices=("full", "lora", "qlora"), required=True)
+    tune.add_argument("--seq-len", type=int, default=4096)
+    tune.add_argument("--batch-per-gpu", type=int, default=1)
+    tune.add_argument("--grad-checkpointing", action="store_true")
+    tune.add_argument("--optimizer", choices=("adamw", "adamw8bit"), default="adamw")
+    tune.add_argument("--lora-rank", type=int, default=DEFAULT_LORA_RANK)
+    tune.add_argument("--tokens", type=float, required=True, help="Dataset non-padding tokens per epoch.")
+    tune.add_argument("--epochs", type=float, default=1.0)
+    _add_realism_args(tune, training=True); _add_output_args(tune)
+
+    embed = sub.add_parser("embed", help="Estimate embedding ingestion/query throughput and GPU count.")
+    _add_model_args(embed, architecture=False); _add_gpu_args(embed); _add_output_args(embed)
+    embed.add_argument("--chunks", type=int, default=0)
+    embed.add_argument("--avg-tokens", type=int, default=512)
+    embed.add_argument("--deadline-hours", type=float)
+    embed.add_argument("--qps", type=float, default=0.0)
+
+    cost = sub.add_parser("cost", help="Calculate dated indicative cloud and on-prem cost from cost-defaults.json.")
+    cost.add_argument("--gpu", required=True); cost.add_argument("--gpus", type=int, required=True)
+    cost.add_argument("--hours-per-month", type=float)
+    cost.add_argument("--provider", help="Provider key; omit to show all priced providers.")
+    cost.add_argument("--utilization", type=float, default=1.0, help="OD uptime and owned billed-work fraction.")
+    cost.add_argument("--years", type=int, choices=(3, 5), default=5)
+    _add_output_args(cost)
+
+    gpus = sub.add_parser("gpus", help="List external or built-in GPU catalog rows and dense peaks.")
+    _add_output_args(gpus)
+    return parser
+
+
+def _gpu_keys(args: argparse.Namespace) -> List[str]:
+    compare = getattr(args, "compare_gpus", None)
+    if not compare:
+        return [args.gpu]
+    keys = [x.strip() for x in compare.split(",") if x.strip()]
+    if not keys:
+        raise CalculatorError("--compare-gpus must contain at least one key")
+    return keys
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "cost":
+            if args.gpus <= 0 or not 0 < args.utilization <= 1:
+                raise CalculatorError("--gpus must be positive and --utilization must be in (0,1]")
+            result = calculate_cost(args)
+        else:
+            catalog, catalog_source, fallback = load_gpu_catalog()
+            if fallback:
+                print("warning: references/gpu-catalog.json not found; using built-in fallback GPU table",
+                      file=sys.stderr)
+            if args.command == "gpus":
+                result = calculate_gpus(args, catalog, catalog_source)
+            elif args.command == "embed":
+                model = resolve_model(args, allow_architectureless=True)
+                gpu = get_gpu(args.gpu, catalog)
+                result = calculate_embed(args, model, gpu, catalog_source)
+            else:
+                model = resolve_model(args)
+                if args.command == "inference":
+                    results = [calculate_inference(args, model, get_gpu(key, catalog), catalog_source)
+                               for key in _gpu_keys(args)]
+                    result = results[0] if len(results) == 1 else {
+                        "command": "inference-comparison", "model": model.name,
+                        "comparisons": results,
+                    }
+                elif args.command == "fit":
+                    if args.gpus <= 0:
+                        raise CalculatorError("--gpus must be positive")
+                    result = calculate_fit(args, model, get_gpu(args.gpu, catalog), catalog_source)
+                elif args.command == "finetune":
+                    if args.seq_len <= 0 or args.batch_per_gpu <= 0 or args.tokens <= 0 or args.epochs <= 0:
+                        raise CalculatorError("sequence, batch, tokens, and epochs must be positive")
+                    result = calculate_finetune(args, model, get_gpu(args.gpu, catalog), catalog_source)
+                else:
+                    raise CalculatorError("unknown command: %s" % args.command)
+        print(render(result, args.format))
+        return 0
+    except CalculatorError as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

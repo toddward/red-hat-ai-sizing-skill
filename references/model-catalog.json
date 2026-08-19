@@ -1,0 +1,3117 @@
+{
+    "_meta": {
+        "retrieved": "2026-08-19",
+        "built_with": "scripts/hf_lookup.py"
+    },
+    "models": {
+        "Qwen/Qwen3.8-27B": {
+            "id": "Qwen/Qwen3.8-27B",
+            "author": "Qwen",
+            "origin": "CN",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "image-text-to-text",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 1006235,
+            "likes": 11341,
+            "last_modified": "2026-08-14",
+            "params_total_B": 27.781,
+            "params_active_B": 27.781,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "hybrid Mamba/linear-attention model: only the attention layers hold KV cache; SSM state per sequence is small and roughly constant in context length",
+                "model_type": "qwen3_5_text",
+                "architectures": [
+                    "Qwen3_5ForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 64,
+                "num_attention_heads": 24,
+                "num_key_value_heads": 4,
+                "head_dim": 256,
+                "hidden_size": 5120,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 16,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 48,
+                "sliding_window": null,
+                "max_position_embeddings": 262144,
+                "rope_scaling": {
+                    "mrope_interleaved": true,
+                    "mrope_section": [
+                        11,
+                        11,
+                        10
+                    ],
+                    "partial_rotary_factor": 0.25,
+                    "rope_theta": 10000000,
+                    "rope_type": "default"
+                },
+                "vocab_size": 248320,
+                "intermediate_size": 17408,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/Qwen/Qwen3.8-27B",
+                "api": "https://huggingface.co/api/models/Qwen/Qwen3.8-27B",
+                "config": "https://huggingface.co/Qwen/Qwen3.8-27B/resolve/main/config.json",
+                "config_used": "https://huggingface.co/Qwen/Qwen3.8-27B/resolve/main/config.json"
+            },
+            "params_active_B_documented": 27.8,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "chat",
+                "vision",
+                "rag-generator",
+                "summarisation"
+            ],
+            "why_blurb": "Pick Qwen/Qwen3.8-27B as the default general instruct and vision model. It is Apache-2.0, ungated, 27.8B dense with hybrid linear+full attention and a 262k native window (YaRN to 1M on the card), and it was the Aug 2026 Hub-trending 30B-class checkpoint. The vendor card reports 61.7 SWE-bench Pro and 73.0 Terminal Bench 2.1 (Terminus) versus other open 30B-class models; serve the official FP8 or RedHatAI NVFP4/INT4 siblings on one GPU.",
+            "redhatai_variants": [
+                "RedHatAI/Qwen3.8-27B",
+                "RedHatAI/Qwen3.8-27B-INT4",
+                "RedHatAI/Qwen3.8-27B-NVFP4"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/Qwen/Qwen3.8-27B",
+                "https://huggingface.co/Qwen/Qwen3.8-27B/raw/main/README.md",
+                "https://huggingface.co/Qwen/Qwen3.8-27B/resolve/main/config.json"
+            ]
+        },
+        "Qwen/Qwen3.8-2.4T-A95B": {
+            "id": "Qwen/Qwen3.8-2.4T-A95B",
+            "author": "Qwen",
+            "origin": "CN",
+            "license": "other:qwen3.8-max",
+            "license_name": "qwen3.8-max",
+            "license_link": "LICENSE",
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 12699,
+            "likes": 1078,
+            "last_modified": "2026-08-12",
+            "params_total_B": 2446.183,
+            "params_active_B": 121.67,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "hybrid Mamba/linear-attention model: only the attention layers hold KV cache; SSM state per sequence is small and roughly constant in context length",
+                "model_type": "qwen3_5_moe_text",
+                "architectures": [
+                    "Qwen3_5MoeForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 92,
+                "num_attention_heads": 64,
+                "num_key_value_heads": 4,
+                "head_dim": 256,
+                "hidden_size": 8192,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 23,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 69,
+                "sliding_window": null,
+                "max_position_embeddings": 262144,
+                "rope_scaling": {
+                    "partial_rotary_factor": 0.25,
+                    "rope_theta": 10000000,
+                    "rope_type": "default"
+                },
+                "vocab_size": 248320,
+                "intermediate_size": null,
+                "moe_intermediate_size": 2048,
+                "num_shared_experts": null,
+                "is_moe": true,
+                "num_experts": 512,
+                "experts_per_token": 10,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B",
+                "api": "https://huggingface.co/api/models/Qwen/Qwen3.8-2.4T-A95B",
+                "config": "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/resolve/main/config.json",
+                "config_used": "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/resolve/main/config.json"
+            },
+            "params_active_B_documented": 95.0,
+            "license_restrictions": "qwen3.8-max: MaaS/AI-work-assistant >US$50M/12mo needs extra licence; UI name if >100M MAU or >US$20M/mo",
+            "use_cases": [
+                "chat",
+                "agentic",
+                "reasoning"
+            ],
+            "why_blurb": "Pick Qwen/Qwen3.8-2.4T-A95B only when you can serve a 2.4T/95B MoE and legal has signed the qwen3.8-max licence. The card states 2.4T total / 95B activated, 262k native context, and vendor SWE-bench Pro 67.7 plus GPQA Diamond 92.6 for the Qwen3.8-Max cloud twin. Do not treat this as Apache-2.0; smaller Qwen3.8-27B is the permissive drop-in.",
+            "redhatai_variants": [
+                "RedHatAI/Qwen3.8-2.4T-A95B",
+                "RedHatAI/Qwen3.8-2.4T-A95B-FP8",
+                "RedHatAI/Qwen3.8-2.4T-A95B-NVFP4",
+                "RedHatAI/Qwen3.8-2.4T-A95B-NVFP4-FP8"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B",
+                "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/raw/main/README.md",
+                "https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/raw/main/LICENSE"
+            ]
+        },
+        "Qwen/Qwen3.6-35B-A3B": {
+            "id": "Qwen/Qwen3.6-35B-A3B",
+            "author": "Qwen",
+            "origin": "CN",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE",
+            "gated": "no",
+            "pipeline_tag": "image-text-to-text",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 5663515,
+            "likes": 2711,
+            "last_modified": "2026-04-24",
+            "params_total_B": 35.952,
+            "params_active_B": 4.75,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "hybrid Mamba/linear-attention model: only the attention layers hold KV cache; SSM state per sequence is small and roughly constant in context length",
+                "model_type": "qwen3_5_moe_text",
+                "architectures": [
+                    "Qwen3_5MoeForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 40,
+                "num_attention_heads": 16,
+                "num_key_value_heads": 2,
+                "head_dim": 256,
+                "hidden_size": 2048,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 10,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 30,
+                "sliding_window": null,
+                "max_position_embeddings": 262144,
+                "rope_scaling": {
+                    "mrope_interleaved": true,
+                    "mrope_section": [
+                        11,
+                        11,
+                        10
+                    ],
+                    "partial_rotary_factor": 0.25,
+                    "rope_theta": 10000000,
+                    "rope_type": "default"
+                },
+                "vocab_size": 248320,
+                "intermediate_size": null,
+                "moe_intermediate_size": 512,
+                "num_shared_experts": null,
+                "is_moe": true,
+                "num_experts": 256,
+                "experts_per_token": 8,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B",
+                "api": "https://huggingface.co/api/models/Qwen/Qwen3.6-35B-A3B",
+                "config": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/resolve/main/config.json",
+                "config_used": "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/resolve/main/config.json"
+            },
+            "params_active_B_documented": 3.0,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "summarisation",
+                "chat",
+                "vision",
+                "coding"
+            ],
+            "why_blurb": "Pick Qwen/Qwen3.6-35B-A3B for batch summarisation and extraction. It is Apache-2.0, ungated, 35B/3B MoE with hybrid linear+full attention, 262k native context (YaRN toward 1M on the card), and multimodal. RedHatAI/Qwen3.6-35B-A3B-NVFP4 is the high-download FP4 serving path.",
+            "redhatai_variants": [
+                "RedHatAI/Qwen3.6-35B-A3B",
+                "RedHatAI/Qwen3.6-35B-A3B-FP8",
+                "RedHatAI/Qwen3.6-35B-A3B-FP8-dynamic",
+                "RedHatAI/Qwen3.6-35B-A3B-NVFP4"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/Qwen/Qwen3.6-35B-A3B",
+                "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/raw/main/README.md",
+                "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/resolve/main/config.json"
+            ]
+        },
+        "Qwen/Qwen3.5-397B-A17B": {
+            "id": "Qwen/Qwen3.5-397B-A17B",
+            "author": "Qwen",
+            "origin": "CN",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": "https://huggingface.co/Qwen/Qwen3.5-397B-A17B/blob/main/LICENSE",
+            "gated": "no",
+            "pipeline_tag": "image-text-to-text",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 270105,
+            "likes": 1552,
+            "last_modified": "2026-04-24",
+            "params_total_B": 403.398,
+            "params_active_B": 24.4,
+            "safetensors_dtypes": [
+                "BF16",
+                "F32"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "hybrid Mamba/linear-attention model: only the attention layers hold KV cache; SSM state per sequence is small and roughly constant in context length",
+                "model_type": "qwen3_5_moe_text",
+                "architectures": [
+                    "Qwen3_5MoeForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 60,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 2,
+                "head_dim": 256,
+                "hidden_size": 4096,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 15,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 45,
+                "sliding_window": null,
+                "max_position_embeddings": 262144,
+                "rope_scaling": {
+                    "mrope_interleaved": true,
+                    "mrope_section": [
+                        11,
+                        11,
+                        10
+                    ],
+                    "rope_type": "default",
+                    "rope_theta": 10000000,
+                    "partial_rotary_factor": 0.25
+                },
+                "vocab_size": 248320,
+                "intermediate_size": null,
+                "moe_intermediate_size": 1024,
+                "num_shared_experts": null,
+                "is_moe": true,
+                "num_experts": 512,
+                "experts_per_token": 10,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/Qwen/Qwen3.5-397B-A17B",
+                "api": "https://huggingface.co/api/models/Qwen/Qwen3.5-397B-A17B",
+                "config": "https://huggingface.co/Qwen/Qwen3.5-397B-A17B/resolve/main/config.json",
+                "config_used": "https://huggingface.co/Qwen/Qwen3.5-397B-A17B/resolve/main/config.json"
+            },
+            "params_active_B_documented": 17.0,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "chat",
+                "vision",
+                "agentic"
+            ],
+            "why_blurb": "Pick Qwen/Qwen3.5-397B-A17B when you need a large Apache-2.0 multimodal MoE that Red Hat has already validated. The id documents 397B/17B; native context is 262k. RedHatAI/Qwen3.5-397B-A17B-FP8-dynamic sits in the May 2026 validated collection.",
+            "redhatai_variants": [
+                "RedHatAI/Qwen3.5-397B-A17B-FP8-dynamic"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/Qwen/Qwen3.5-397B-A17B",
+                "https://huggingface.co/collections/RedHatAI/red-hat-ai-validated-models-may-2026",
+                "https://huggingface.co/Qwen/Qwen3.5-397B-A17B/resolve/main/config.json"
+            ]
+        },
+        "Qwen/Qwen3-8B": {
+            "id": "Qwen/Qwen3-8B",
+            "author": "Qwen",
+            "origin": "CN",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": "https://huggingface.co/Qwen/Qwen3-8B/blob/main/LICENSE",
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": [
+                "Qwen/Qwen3-8B-Base"
+            ],
+            "downloads": 15796910,
+            "likes": 1304,
+            "last_modified": "2025-07-26",
+            "params_total_B": 8.191,
+            "params_active_B": 8.191,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "qwen3",
+                "architectures": [
+                    "Qwen3ForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 36,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 4096,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 36,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 40960,
+                "rope_scaling": null,
+                "vocab_size": 151936,
+                "intermediate_size": 12288,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/Qwen/Qwen3-8B",
+                "api": "https://huggingface.co/api/models/Qwen/Qwen3-8B",
+                "config": "https://huggingface.co/Qwen/Qwen3-8B/resolve/main/config.json",
+                "config_used": "https://huggingface.co/Qwen/Qwen3-8B/resolve/main/config.json"
+            },
+            "params_active_B_documented": 8.191,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "fine-tune-base",
+                "chat",
+                "edge"
+            ],
+            "why_blurb": "Pick Qwen/Qwen3-8B as the default fine-tune base. It is Apache-2.0, ungated, dense GQA (36/32/8/128), and the highest-download Qwen3 dense instruct on the Hub. Use this instead of a gated Llama or a multi-hundred-B MoE when the job is SFT/DPO.",
+            "redhatai_variants": [
+                "RedHatAI/Qwen3-8B",
+                "RedHatAI/Qwen3-8B-FP8-dynamic",
+                "RedHatAI/Qwen3-8B-FP8-block",
+                "RedHatAI/Qwen3-8B-NVFP4",
+                "RedHatAI/Qwen3-8B-quantized.w4a16"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/Qwen/Qwen3-8B",
+                "https://huggingface.co/Qwen/Qwen3-8B/resolve/main/config.json"
+            ]
+        },
+        "google/gemma-4-31B-it": {
+            "id": "google/gemma-4-31B-it",
+            "author": "google",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": "https://ai.google.dev/gemma/docs/gemma_4_license",
+            "gated": "no",
+            "pipeline_tag": "image-text-to-text",
+            "library": "transformers",
+            "base_model": [
+                "google/gemma-4-31B"
+            ],
+            "downloads": 9311525,
+            "likes": 3598,
+            "last_modified": "2026-07-20",
+            "params_total_B": 31.273,
+            "params_active_B": 31.273,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "gemma4_text",
+                "architectures": [
+                    "Gemma4ForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 60,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 16,
+                "head_dim": 256,
+                "hidden_size": 5376,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 10,
+                "layers_sliding_attention": 50,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": 1024,
+                "max_position_embeddings": 262144,
+                "rope_scaling": {
+                    "full_attention": {
+                        "partial_rotary_factor": 0.25,
+                        "rope_theta": 1000000.0,
+                        "rope_type": "proportional"
+                    },
+                    "sliding_attention": {
+                        "rope_theta": 10000.0,
+                        "rope_type": "default"
+                    }
+                },
+                "vocab_size": 262144,
+                "intermediate_size": 21504,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": true
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/google/gemma-4-31B-it",
+                "api": "https://huggingface.co/api/models/google/gemma-4-31B-it",
+                "config": "https://huggingface.co/google/gemma-4-31B-it/resolve/main/config.json",
+                "config_used": "https://huggingface.co/google/gemma-4-31B-it/resolve/main/config.json"
+            },
+            "params_active_B_documented": 30.7,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "chat",
+                "vision"
+            ],
+            "why_blurb": "Pick google/gemma-4-31B-it when the user requires US origin for general chat or vision. It is Apache-2.0, ungated, 30.7B dense hybrid SWA+full with a 256k window (config 262144), and multimodal. RedHatAI publishes FP8-dynamic, FP8-block, and NVFP4 variants.",
+            "redhatai_variants": [
+                "RedHatAI/gemma-4-31B-it",
+                "RedHatAI/gemma-4-31B-it-FP8-dynamic",
+                "RedHatAI/gemma-4-31B-it-FP8-block",
+                "RedHatAI/gemma-4-31B-it-NVFP4"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/google/gemma-4-31B-it",
+                "https://huggingface.co/google/gemma-4-31B-it/raw/main/README.md",
+                "https://ai.google.dev/gemma/docs/gemma_4_license"
+            ]
+        },
+        "google/gemma-4-26B-A4B-it": {
+            "id": "google/gemma-4-26B-A4B-it",
+            "author": "google",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": "https://ai.google.dev/gemma/docs/gemma_4_license",
+            "gated": "no",
+            "pipeline_tag": "image-text-to-text",
+            "library": "transformers",
+            "base_model": [
+                "google/gemma-4-26B-A4B"
+            ],
+            "downloads": 9533369,
+            "likes": 1409,
+            "last_modified": "2026-07-20",
+            "params_total_B": 26.544,
+            "params_active_B": null,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "gemma4_text",
+                "architectures": [
+                    "Gemma4ForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 30,
+                "num_attention_heads": 16,
+                "num_key_value_heads": 8,
+                "head_dim": 256,
+                "hidden_size": 2816,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 5,
+                "layers_sliding_attention": 25,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": 1024,
+                "max_position_embeddings": 262144,
+                "rope_scaling": {
+                    "full_attention": {
+                        "partial_rotary_factor": 0.25,
+                        "rope_theta": 1000000.0,
+                        "rope_type": "proportional"
+                    },
+                    "sliding_attention": {
+                        "rope_theta": 10000.0,
+                        "rope_type": "default"
+                    }
+                },
+                "vocab_size": 262144,
+                "intermediate_size": 2112,
+                "moe_intermediate_size": 704,
+                "num_shared_experts": null,
+                "is_moe": true,
+                "num_experts": 128,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": true
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+                "api": "https://huggingface.co/api/models/google/gemma-4-26B-A4B-it",
+                "config": "https://huggingface.co/google/gemma-4-26B-A4B-it/resolve/main/config.json",
+                "config_used": "https://huggingface.co/google/gemma-4-26B-A4B-it/resolve/main/config.json"
+            },
+            "params_active_B_documented": 3.8,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "summarisation",
+                "chat",
+                "vision"
+            ],
+            "why_blurb": "Pick google/gemma-4-26B-A4B-it as the US/Apache mid-size MoE for batch work. The card states 25.2B total / 3.8B active (the A4B id is marketing); hybrid SWA 1024 + full attention; 256k context. RedHatAI FP8-dynamic and NVFP4 exist.",
+            "redhatai_variants": [
+                "RedHatAI/gemma-4-26B-A4B-it",
+                "RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic",
+                "RedHatAI/gemma-4-26B-A4B-it-NVFP4"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/google/gemma-4-26B-A4B-it",
+                "https://huggingface.co/google/gemma-4-31B-it/raw/main/README.md"
+            ]
+        },
+        "meta-llama/Llama-3.3-70B-Instruct": {
+            "id": "meta-llama/Llama-3.3-70B-Instruct",
+            "author": "meta-llama",
+            "origin": "US",
+            "license": "llama3.3",
+            "license_name": null,
+            "license_link": null,
+            "gated": "manual",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": [
+                "meta-llama/Llama-3.1-70B"
+            ],
+            "downloads": 322494,
+            "likes": 2956,
+            "last_modified": "2024-12-21",
+            "params_total_B": 70.554,
+            "params_active_B": 70.554,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": null,
+            "config_error": "original config.json gated (HTTP 401); architecture read from mirror unsloth/Llama-3.3-70B-Instruct \u2014 verify against the original once you have a token",
+            "architecture": {
+                "kv_note": null,
+                "model_type": "llama",
+                "architectures": [
+                    "LlamaForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 80,
+                "num_attention_heads": 64,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 8192,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 80,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 131072,
+                "rope_scaling": {
+                    "factor": 8.0,
+                    "high_freq_factor": 4.0,
+                    "low_freq_factor": 1.0,
+                    "original_max_position_embeddings": 8192,
+                    "rope_type": "llama3"
+                },
+                "vocab_size": 128256,
+                "intermediate_size": 28672,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct",
+                "api": "https://huggingface.co/api/models/meta-llama/Llama-3.3-70B-Instruct",
+                "config": "https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct/resolve/main/config.json",
+                "config_used": "https://huggingface.co/unsloth/Llama-3.3-70B-Instruct/resolve/main/config.json"
+            },
+            "params_active_B_documented": 70.554,
+            "license_restrictions": "Llama 3.3 Community: commercial if MAU\u2264700M; Built with Llama + AUP",
+            "use_cases": [
+                "chat"
+            ],
+            "why_blurb": "Pick meta-llama/Llama-3.3-70B-Instruct as a US text-only 70B when Llama licence and a HF gate are acceptable. It is gated (manual), 131k GQA, and listed in the RHAIS 3.0 validated table with INT4/INT8/FP8 ModelCar images. Not Apache/MIT; EU multimodal ban does not apply (text-only).",
+            "redhatai_variants": [
+                "RedHatAI/Llama-3.3-70B-Instruct",
+                "RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic",
+                "RedHatAI/Llama-3.3-70B-Instruct-FP8-block",
+                "RedHatAI/Llama-3.3-70B-Instruct-NVFP4",
+                "RedHatAI/Llama-3.3-70B-Instruct-quantized.w4a16",
+                "RedHatAI/Llama-3.3-70B-Instruct-quantized.w8a8"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct",
+                "https://huggingface.co/RedHatAI/Llama-3.3-70B-Instruct/raw/main/LICENSE",
+                "https://docs.redhat.com/en/documentation/red_hat_ai_inference_server/3.0/html/validated_models/red_hat_ai_validated_models"
+            ]
+        },
+        "ibm-granite/granite-4.1-8b": {
+            "id": "ibm-granite/granite-4.1-8b",
+            "author": "ibm-granite",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 3002399,
+            "likes": 250,
+            "last_modified": "2026-05-04",
+            "params_total_B": 8.792,
+            "params_active_B": 8.792,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "granite",
+                "architectures": [
+                    "GraniteForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 40,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 4096,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 40,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 131072,
+                "rope_scaling": null,
+                "vocab_size": 100352,
+                "intermediate_size": 12800,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": true
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/ibm-granite/granite-4.1-8b",
+                "api": "https://huggingface.co/api/models/ibm-granite/granite-4.1-8b",
+                "config": "https://huggingface.co/ibm-granite/granite-4.1-8b/resolve/main/config.json",
+                "config_used": "https://huggingface.co/ibm-granite/granite-4.1-8b/resolve/main/config.json"
+            },
+            "params_active_B_documented": 8.792,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "rag-generator",
+                "fim",
+                "chat",
+                "fine-tune-base"
+            ],
+            "why_blurb": "Pick ibm-granite/granite-4.1-8b as the RAG generator and FIM/IDE completion model. It is Apache-2.0, US-origin, ungated, 8.8B dense GQA with 131k context, and the card lists RAG, extraction, function-calling, FIM, and multilingual dialog as intended uses. Pair with ibm-granite/granite-embedding-small-english-r2 when the embedder must also be US-origin.",
+            "redhatai_variants": [
+                "RedHatAI/granite-4.1-8b",
+                "RedHatAI/granite-4.1-8b-fp8"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/ibm-granite/granite-4.1-8b",
+                "https://huggingface.co/ibm-granite/granite-4.1-8b/raw/main/README.md"
+            ]
+        },
+        "openai/gpt-oss-120b": {
+            "id": "openai/gpt-oss-120b",
+            "author": "openai",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 4657776,
+            "likes": 5110,
+            "last_modified": "2025-08-26",
+            "params_total_B": 116.829,
+            "params_active_B": 5.75,
+            "safetensors_dtypes": [
+                "BF16",
+                "U8"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "gpt_oss",
+                "architectures": [
+                    "GptOssForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 36,
+                "num_attention_heads": 64,
+                "num_key_value_heads": 8,
+                "head_dim": 64,
+                "hidden_size": 2880,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 18,
+                "layers_sliding_attention": 18,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": 128,
+                "max_position_embeddings": 131072,
+                "rope_scaling": {
+                    "beta_fast": 32.0,
+                    "beta_slow": 1.0,
+                    "factor": 32.0,
+                    "original_max_position_embeddings": 4096,
+                    "rope_type": "yarn",
+                    "truncate": false
+                },
+                "vocab_size": 201088,
+                "intermediate_size": 2880,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": true,
+                "num_experts": 128,
+                "experts_per_token": 4,
+                "torch_dtype": null,
+                "quantization": {
+                    "method": "mxfp4",
+                    "bits": 4,
+                    "format": null,
+                    "kv_cache_scheme": null
+                },
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/openai/gpt-oss-120b",
+                "api": "https://huggingface.co/api/models/openai/gpt-oss-120b",
+                "config": "https://huggingface.co/openai/gpt-oss-120b/resolve/main/config.json",
+                "config_used": "https://huggingface.co/openai/gpt-oss-120b/resolve/main/config.json"
+            },
+            "params_active_B_documented": 5.1,
+            "license_restrictions": "commercial OK (Apache-2.0); USAGE_POLICY = comply with applicable law",
+            "use_cases": [
+                "chat",
+                "agentic",
+                "coding"
+            ],
+            "why_blurb": "Pick openai/gpt-oss-120b as the US Apache agent/chat model that fits one 80GB GPU. The card states 117B/5.1B, native MXFP4, Harmony format, and built-in function calling plus browser/Python tools. Chat-template probe reports tools=true. Not RHAIS-3.0-table validated; RedHatAI copies and eagle3 speculators exist.",
+            "redhatai_variants": [
+                "RedHatAI/gpt-oss-120b",
+                "RedHatAI/gpt-oss-120b-speculator.eagle3"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/openai/gpt-oss-120b",
+                "https://huggingface.co/openai/gpt-oss-120b/raw/main/README.md",
+                "https://huggingface.co/openai/gpt-oss-120b/raw/main/USAGE_POLICY"
+            ]
+        },
+        "mistralai/Mistral-Small-4-119B-2603": {
+            "id": "mistralai/Mistral-Small-4-119B-2603",
+            "author": "mistralai",
+            "origin": "FR",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": null,
+            "library": null,
+            "base_model": null,
+            "downloads": 93051,
+            "likes": 419,
+            "last_modified": "2026-07-15",
+            "params_total_B": 119.401,
+            "params_active_B": 7.06,
+            "safetensors_dtypes": [
+                "BF16",
+                "F8_E4M3"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "MLA: KV per token per layer = (kv_lora_rank + qk_rope_head_dim) * bytes, not 2*kv_heads*head_dim",
+                "model_type": "mistral4",
+                "architectures": [
+                    "Mistral3ForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 36,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 32,
+                "head_dim": 128,
+                "hidden_size": 4096,
+                "attention_type": "MLA",
+                "mla": {
+                    "kv_lora_rank": 256,
+                    "qk_rope_head_dim": 64
+                },
+                "layers_full_attention": 36,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 1048576,
+                "rope_scaling": {
+                    "beta_fast": 32.0,
+                    "beta_slow": 1.0,
+                    "factor": 128.0,
+                    "llama_4_scaling_beta": 0.1,
+                    "mscale": 1.0,
+                    "mscale_all_dim": 1.0,
+                    "original_max_position_embeddings": 8192,
+                    "rope_theta": 10000.0,
+                    "rope_type": "yarn",
+                    "type": "yarn"
+                },
+                "vocab_size": 131072,
+                "intermediate_size": 12288,
+                "moe_intermediate_size": 2048,
+                "num_shared_experts": 1,
+                "is_moe": true,
+                "num_experts": 128,
+                "experts_per_token": 4,
+                "torch_dtype": "bfloat16",
+                "quantization": {
+                    "method": "fp8",
+                    "bits": null,
+                    "format": null,
+                    "kv_cache_scheme": null
+                },
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
+                "api": "https://huggingface.co/api/models/mistralai/Mistral-Small-4-119B-2603",
+                "config": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/resolve/main/config.json",
+                "config_used": "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/resolve/main/config.json"
+            },
+            "params_active_B_documented": 6.5,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "chat",
+                "agentic",
+                "vision",
+                "coding"
+            ],
+            "why_blurb": "Pick mistralai/Mistral-Small-4-119B-2603 as the European Apache generalist. The card states 119B/6.5B, native function calling, reasoning-effort switch, and multimodal input; weights ship FP8. Config max_pos is 1M (card says 256k \u2014 use config for KV math). In the May 2026 Red Hat validated collection.",
+            "redhatai_variants": [
+                "RedHatAI/Mistral-Small-4-119B-2603",
+                "RedHatAI/Mistral-Small-4-119B-2603-NVFP4"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603",
+                "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/raw/main/README.md",
+                "https://huggingface.co/collections/RedHatAI/red-hat-ai-validated-models-may-2026",
+                "https://mistral.ai/legal/"
+            ]
+        },
+        "Qwen/Qwen3-Coder-Next": {
+            "id": "Qwen/Qwen3-Coder-Next",
+            "author": "Qwen",
+            "origin": "CN",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": "https://huggingface.co/Qwen/Qwen3-Coder-Next/blob/main/LICENSE",
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 525958,
+            "likes": 1604,
+            "last_modified": "2026-02-03",
+            "params_total_B": 79.674,
+            "params_active_B": 3.87,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "qwen3_next",
+                "architectures": [
+                    "Qwen3NextForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 48,
+                "num_attention_heads": 16,
+                "num_key_value_heads": 2,
+                "head_dim": 256,
+                "hidden_size": 2048,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 48,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 262144,
+                "rope_scaling": null,
+                "vocab_size": 151936,
+                "intermediate_size": 5120,
+                "moe_intermediate_size": 512,
+                "num_shared_experts": null,
+                "is_moe": true,
+                "num_experts": 512,
+                "experts_per_token": 10,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/Qwen/Qwen3-Coder-Next",
+                "api": "https://huggingface.co/api/models/Qwen/Qwen3-Coder-Next",
+                "config": "https://huggingface.co/Qwen/Qwen3-Coder-Next/resolve/main/config.json",
+                "config_used": "https://huggingface.co/Qwen/Qwen3-Coder-Next/resolve/main/config.json"
+            },
+            "params_active_B_documented": 3.0,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "coding-chat",
+                "agentic-coding",
+                "fim"
+            ],
+            "why_blurb": "Pick Qwen/Qwen3-Coder-Next for coding chat and agentic coding. It is Apache-2.0, ungated, 80B/3B hybrid MoE, 256k context, non-thinking, and ships a qwen3_coder tool-call parser for vLLM/SGLang (inspect tools hint=true). RedHatAI/Qwen3-Coder-Next-NVFP4 is in the March 2026 validated collection. The card\u2019s SWE-bench Pro figure is an image, not a typed score \u2014 do not invent the percentage.",
+            "redhatai_variants": [
+                "RedHatAI/Qwen3-Coder-Next-FP8-dynamic",
+                "RedHatAI/Qwen3-Coder-Next-NVFP4"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/Qwen/Qwen3-Coder-Next",
+                "https://huggingface.co/Qwen/Qwen3-Coder-Next/raw/main/README.md",
+                "https://huggingface.co/collections/RedHatAI/red-hat-ai-validated-models-march-2026"
+            ]
+        },
+        "mistralai/Devstral-Small-2-24B-Instruct-2512": {
+            "id": "mistralai/Devstral-Small-2-24B-Instruct-2512",
+            "author": "mistralai",
+            "origin": "FR",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": null,
+            "library": "vllm",
+            "base_model": [
+                "mistralai/Mistral-Small-3.1-24B-Base-2503"
+            ],
+            "downloads": 186529,
+            "likes": 643,
+            "last_modified": "2026-07-15",
+            "params_total_B": 24.011,
+            "params_active_B": 24.011,
+            "safetensors_dtypes": [
+                "BF16",
+                "F8_E4M3"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "ministral3",
+                "architectures": [
+                    "Mistral3ForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 40,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 5120,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 40,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 393216,
+                "rope_scaling": {
+                    "beta_fast": 32.0,
+                    "beta_slow": 1.0,
+                    "factor": 48.0,
+                    "llama_4_scaling_beta": 0.1,
+                    "mscale": 1.0,
+                    "mscale_all_dim": 1.0,
+                    "original_max_position_embeddings": 8192,
+                    "rope_theta": 100000000.0,
+                    "rope_type": "yarn",
+                    "type": "yarn"
+                },
+                "vocab_size": 131072,
+                "intermediate_size": 32768,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": {
+                    "method": "fp8",
+                    "bits": null,
+                    "format": null,
+                    "kv_cache_scheme": null
+                },
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512",
+                "api": "https://huggingface.co/api/models/mistralai/Devstral-Small-2-24B-Instruct-2512",
+                "config": "https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512/resolve/main/config.json",
+                "config_used": "https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512/resolve/main/config.json"
+            },
+            "params_active_B_documented": 24.011,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "coding-chat",
+                "agentic-coding",
+                "vision"
+            ],
+            "why_blurb": "Pick mistralai/Devstral-Small-2-24B-Instruct-2512 as a 24B Apache coding VLM already in Red Hat\u2019s March 2026 validated collection. Native weights are FP8; inspect tools hint=true; config context 393216. Use when Coder-Next\u2019s 80B footprint does not fit.",
+            "redhatai_variants": [
+                "RedHatAI/Devstral-Small-2-24B-Instruct-2512"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512",
+                "https://huggingface.co/collections/RedHatAI/red-hat-ai-validated-models-march-2026"
+            ]
+        },
+        "deepseek-ai/DeepSeek-V4-Flash-0731": {
+            "id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+            "author": "deepseek-ai",
+            "origin": "CN",
+            "license": "mit",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 2330940,
+            "likes": 3539,
+            "last_modified": "2026-08-01",
+            "params_total_B": 304.18,
+            "params_active_B": 33.65,
+            "safetensors_dtypes": [
+                "BF16",
+                "I64",
+                "F32",
+                "F8_E4M3",
+                "I8"
+            ],
+            "supports_tools_hint": null,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "exotic attention (compressed/sparse KV); the standard KV formula does NOT apply \u2014 use vendor memory guidance and mark as UNVERIFIED",
+                "model_type": "deepseek_v4",
+                "architectures": [
+                    "DeepseekV4ForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 43,
+                "num_attention_heads": 64,
+                "num_key_value_heads": 1,
+                "head_dim": 512,
+                "hidden_size": 4096,
+                "attention_type": "MQA",
+                "mla": null,
+                "layers_full_attention": 0,
+                "layers_sliding_attention": 43,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": 128,
+                "max_position_embeddings": 1048576,
+                "rope_scaling": {
+                    "beta_fast": 32,
+                    "beta_slow": 1,
+                    "factor": 16,
+                    "original_max_position_embeddings": 65536,
+                    "type": "yarn"
+                },
+                "vocab_size": 129280,
+                "intermediate_size": null,
+                "moe_intermediate_size": 2048,
+                "num_shared_experts": 1,
+                "is_moe": true,
+                "num_experts": 256,
+                "experts_per_token": 6,
+                "torch_dtype": "bfloat16",
+                "quantization": {
+                    "method": "fp8",
+                    "bits": null,
+                    "format": null,
+                    "kv_cache_scheme": null
+                },
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731",
+                "api": "https://huggingface.co/api/models/deepseek-ai/DeepSeek-V4-Flash-0731",
+                "config": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731/resolve/main/config.json",
+                "config_used": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731/resolve/main/config.json"
+            },
+            "params_active_B_documented": 13.0,
+            "license_restrictions": "commercial OK (MIT)",
+            "use_cases": [
+                "agentic",
+                "agentic-coding",
+                "reasoning"
+            ],
+            "why_blurb": "Pick deepseek-ai/DeepSeek-V4-Flash-0731 as the default agent/MCP model when you can run a 284B/13B MoE. It is MIT, ungated, 1M context, FP4+FP8 mixed, and DeepSeek\u2019s card has it above the V4-Pro preview on Terminal Bench 2.1 (82.7 vs 72.1), DeepSWE (54.4 vs 12.8), and Toolathlon-Verified (70.3 vs 55.9) under their harness. Inspect tools hint is null (no public chat_template); treat tool calling as card-documented, not template-proven.",
+            "redhatai_variants": [
+                "RedHatAI/DeepSeek-V4-Flash",
+                "RedHatAI/DeepSeek-V4-Flash-BF16",
+                "RedHatAI/DeepSeek-V4-Flash-NVFP4-FP8"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731",
+                "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731/raw/main/README.md",
+                "https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html"
+            ]
+        },
+        "zai-org/GLM-5.2": {
+            "id": "zai-org/GLM-5.2",
+            "author": "zai-org",
+            "origin": "CN",
+            "license": "mit",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 2748563,
+            "likes": 5010,
+            "last_modified": "2026-07-02",
+            "params_total_B": 753.33,
+            "params_active_B": 26.5,
+            "safetensors_dtypes": [
+                "BF16",
+                "F32"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "exotic attention (compressed/sparse KV); the standard KV formula does NOT apply \u2014 use vendor memory guidance and mark as UNVERIFIED",
+                "model_type": "glm_moe_dsa",
+                "architectures": [
+                    "GlmMoeDsaForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 78,
+                "num_attention_heads": 64,
+                "num_key_value_heads": 64,
+                "head_dim": 192,
+                "hidden_size": 6144,
+                "attention_type": "MLA",
+                "mla": {
+                    "kv_lora_rank": 512,
+                    "qk_rope_head_dim": 64
+                },
+                "layers_full_attention": 78,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 1048576,
+                "rope_scaling": {
+                    "rope_theta": 8000000,
+                    "rope_type": "default"
+                },
+                "vocab_size": 154880,
+                "intermediate_size": 12288,
+                "moe_intermediate_size": 2048,
+                "num_shared_experts": 1,
+                "is_moe": true,
+                "num_experts": 256,
+                "experts_per_token": 8,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/zai-org/GLM-5.2",
+                "api": "https://huggingface.co/api/models/zai-org/GLM-5.2",
+                "config": "https://huggingface.co/zai-org/GLM-5.2/resolve/main/config.json",
+                "config_used": "https://huggingface.co/zai-org/GLM-5.2/resolve/main/config.json"
+            },
+            "params_active_B_documented": null,
+            "license_restrictions": "commercial OK (MIT); card claims no regional limits",
+            "use_cases": [
+                "reasoning",
+                "agentic-coding",
+                "agentic"
+            ],
+            "why_blurb": "Pick zai-org/GLM-5.2 as the MIT long-horizon reasoning/coding alternative to Flash. The card reports SWE-bench Pro 62.1, GPQA Diamond 91.2, and Terminal Bench 2.1 (Terminus-2) 81.0, with a solid 1M context. Active-parameter count is UNVERIFIED (HF stores 753.3B tensors). Inspect tools hint=true.",
+            "redhatai_variants": [
+                "RedHatAI/GLM-5.2",
+                "RedHatAI/GLM-5.2-FP8",
+                "RedHatAI/GLM-5.2-NVFP4",
+                "RedHatAI/GLM-5.2-NVFP4-FP8",
+                "RedHatAI/GLM-5.2-MXFP4xFP8_BLOCK",
+                "RedHatAI/GLM-5.2-MXFP4xMXFP8"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/zai-org/GLM-5.2",
+                "https://huggingface.co/zai-org/GLM-5.2/raw/main/README.md"
+            ]
+        },
+        "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16": {
+            "id": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+            "author": "nvidia",
+            "origin": "US",
+            "license": "other:nvidia-nemotron-open-model-license",
+            "license_name": "nvidia-nemotron-open-model-license",
+            "license_link": "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/",
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 900617,
+            "likes": 422,
+            "last_modified": "2026-04-29",
+            "params_total_B": 123.611,
+            "params_active_B": 66.85,
+            "safetensors_dtypes": [
+                "F32",
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "hybrid Mamba/linear-attention model: only the attention layers hold KV cache; SSM state per sequence is small and roughly constant in context length",
+                "model_type": "nemotron_h",
+                "architectures": [
+                    "NemotronHForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 88,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 2,
+                "head_dim": 128,
+                "hidden_size": 4096,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 8,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 40,
+                "sliding_window": null,
+                "max_position_embeddings": 262144,
+                "rope_scaling": null,
+                "vocab_size": 131072,
+                "intermediate_size": 2688,
+                "moe_intermediate_size": 2688,
+                "num_shared_experts": 1,
+                "is_moe": true,
+                "num_experts": 512,
+                "experts_per_token": 22,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+                "api": "https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+                "config": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/resolve/main/config.json",
+                "config_used": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/resolve/main/config.json"
+            },
+            "params_active_B_documented": 12.0,
+            "license_restrictions": "NVIDIA Nemotron Open Model License: commercial OK; keep NOTICE",
+            "use_cases": [
+                "agentic",
+                "rag-generator",
+                "coding"
+            ],
+            "why_blurb": "Pick nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16 as the US-origin agent/MCP model. The card states 120B/12B, hybrid Mamba-2+MoE+attention, tool use / RAG as target workloads, and vendor SWE-Bench OpenHands 60.47. Licence is not Apache/MIT. BF16 and FP8/NVFP4 siblings are in the May 2026 Red Hat validated collection.",
+            "redhatai_variants": [
+                "RedHatAI/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+                "RedHatAI/NVIDIA-Nemotron-3-Super-120B-A12B-FP8",
+                "RedHatAI/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+                "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/raw/main/README.md",
+                "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/",
+                "https://huggingface.co/collections/RedHatAI/red-hat-ai-validated-models-may-2026"
+            ]
+        },
+        "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16": {
+            "id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+            "author": "nvidia",
+            "origin": "US",
+            "license": "other:openmdw-1.1",
+            "license_name": "openmdw-1.1",
+            "license_link": "https://openmdw.ai/license/1-1/",
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 88402,
+            "likes": 176,
+            "last_modified": "2026-08-13",
+            "params_total_B": 31.578,
+            "params_active_B": 5.45,
+            "safetensors_dtypes": [
+                "F32",
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "hybrid Mamba/linear-attention model: only the attention layers hold KV cache; SSM state per sequence is small and roughly constant in context length",
+                "model_type": "nemotron_h",
+                "architectures": [
+                    "NemotronHForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 52,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 2,
+                "head_dim": 128,
+                "hidden_size": 2688,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 6,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 23,
+                "sliding_window": null,
+                "max_position_embeddings": 262144,
+                "rope_scaling": null,
+                "vocab_size": 131072,
+                "intermediate_size": 1856,
+                "moe_intermediate_size": 1856,
+                "num_shared_experts": 1,
+                "is_moe": true,
+                "num_experts": 128,
+                "experts_per_token": 6,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+                "api": "https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+                "config": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/resolve/main/config.json",
+                "config_used": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/resolve/main/config.json"
+            },
+            "params_active_B_documented": 3.0,
+            "license_restrictions": "OpenMDW-1.1: commercial OK; keep licence+notices (not SPDX Apache/MIT)",
+            "use_cases": [
+                "agentic",
+                "coding",
+                "fine-tune-base"
+            ],
+            "why_blurb": "Pick nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 (or the NVFP4 deploy SKU) as the US 3B-active agent coder. The card states 30B/3B, OpenMDW-1.1, BF16 for post-training and NVFP4 for inference. Inspect tools hint=true. Fail a strict SPDX Apache/MIT filter.",
+            "redhatai_variants": [
+                "RedHatAI/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+                "RedHatAI/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-FP8",
+                "RedHatAI/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+                "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/raw/main/README.md",
+                "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/raw/main/LICENSE"
+            ]
+        },
+        "moonshotai/Kimi-K3": {
+            "id": "moonshotai/Kimi-K3",
+            "author": "moonshotai",
+            "origin": "CN",
+            "license": "other:kimi-k3",
+            "license_name": "kimi-k3",
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "image-text-to-text",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 2289863,
+            "likes": 10845,
+            "last_modified": "2026-07-27",
+            "params_total_B": 2779.932,
+            "params_active_B": 110.58,
+            "safetensors_dtypes": [
+                "F32",
+                "BF16",
+                "U8"
+            ],
+            "supports_tools_hint": null,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "MLA: KV per token per layer = (kv_lora_rank + qk_rope_head_dim) * bytes, not 2*kv_heads*head_dim",
+                "model_type": "kimi_linear",
+                "architectures": [
+                    "KimiK3ForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 93,
+                "num_attention_heads": 96,
+                "num_key_value_heads": 96,
+                "head_dim": 74,
+                "hidden_size": 7168,
+                "attention_type": "MLA",
+                "mla": {
+                    "kv_lora_rank": 512,
+                    "qk_rope_head_dim": 64
+                },
+                "layers_full_attention": 93,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 1048576,
+                "rope_scaling": null,
+                "vocab_size": 163840,
+                "intermediate_size": 33792,
+                "moe_intermediate_size": 3072,
+                "num_shared_experts": 2,
+                "is_moe": true,
+                "num_experts": 896,
+                "experts_per_token": 16,
+                "torch_dtype": "bfloat16",
+                "quantization": {
+                    "method": "mxfp4",
+                    "bits": 4,
+                    "format": "mxfp4-pack-quantized",
+                    "kv_cache_scheme": null
+                },
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/moonshotai/Kimi-K3",
+                "api": "https://huggingface.co/api/models/moonshotai/Kimi-K3",
+                "config": "https://huggingface.co/moonshotai/Kimi-K3/resolve/main/config.json",
+                "config_used": "https://huggingface.co/moonshotai/Kimi-K3/resolve/main/config.json"
+            },
+            "params_active_B_documented": 104.0,
+            "license_restrictions": "kimi-k3: MaaS >US$20M/12mo extra agreement; UI \u201cKimi K3\u201d if >100M MAU or >US$20M/mo",
+            "use_cases": [
+                "agentic",
+                "vision",
+                "reasoning"
+            ],
+            "why_blurb": "Pick moonshotai/Kimi-K3 for long-horizon multimodal agents when the cluster and custom licence are acceptable. The card states 2.8T/104B, 1M context, native vision, and DeepSWE 67.3 with mini-SWE-agent. Not Apache/MIT. Inspect tools hint is null.",
+            "redhatai_variants": [
+                "RedHatAI/Kimi-K3",
+                "RedHatAI/Kimi-K3-FP8-BLOCK",
+                "RedHatAI/Kimi-K3-NVFP4"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/moonshotai/Kimi-K3",
+                "https://huggingface.co/moonshotai/Kimi-K3/raw/main/README.md",
+                "https://huggingface.co/moonshotai/Kimi-K3/raw/main/LICENSE",
+                "https://www.moonshot.ai/about"
+            ]
+        },
+        "deepseek-ai/DeepSeek-R1": {
+            "id": "deepseek-ai/DeepSeek-R1",
+            "author": "deepseek-ai",
+            "origin": "CN",
+            "license": "mit",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 6911569,
+            "likes": 13580,
+            "last_modified": "2025-03-27",
+            "params_total_B": 684.531,
+            "params_active_B": 24.18,
+            "safetensors_dtypes": [
+                "BF16",
+                "F8_E4M3",
+                "F32"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "MLA: KV per token per layer = (kv_lora_rank + qk_rope_head_dim) * bytes, not 2*kv_heads*head_dim",
+                "model_type": "deepseek_v3",
+                "architectures": [
+                    "DeepseekV3ForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 61,
+                "num_attention_heads": 128,
+                "num_key_value_heads": 128,
+                "head_dim": 56,
+                "hidden_size": 7168,
+                "attention_type": "MLA",
+                "mla": {
+                    "kv_lora_rank": 512,
+                    "qk_rope_head_dim": 64
+                },
+                "layers_full_attention": 61,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 163840,
+                "rope_scaling": {
+                    "beta_fast": 32,
+                    "beta_slow": 1,
+                    "factor": 40,
+                    "mscale": 1.0,
+                    "mscale_all_dim": 1.0,
+                    "original_max_position_embeddings": 4096,
+                    "type": "yarn"
+                },
+                "vocab_size": 129280,
+                "intermediate_size": 18432,
+                "moe_intermediate_size": 2048,
+                "num_shared_experts": 1,
+                "is_moe": true,
+                "num_experts": 256,
+                "experts_per_token": 8,
+                "torch_dtype": "bfloat16",
+                "quantization": {
+                    "method": "fp8",
+                    "bits": null,
+                    "format": null,
+                    "kv_cache_scheme": null
+                },
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/deepseek-ai/DeepSeek-R1",
+                "api": "https://huggingface.co/api/models/deepseek-ai/DeepSeek-R1",
+                "config": "https://huggingface.co/deepseek-ai/DeepSeek-R1/resolve/main/config.json",
+                "config_used": "https://huggingface.co/deepseek-ai/DeepSeek-R1/resolve/main/config.json"
+            },
+            "params_active_B_documented": 37.0,
+            "license_restrictions": "commercial OK (MIT)",
+            "use_cases": [
+                "reasoning"
+            ],
+            "why_blurb": "Pick deepseek-ai/DeepSeek-R1 for explicit chain-of-thought reasoning at 671B/37B MLA MoE. It is MIT, ungated, native FP8, 163k context. Prefer V4-Flash for agent/tool workloads; keep R1 when the job is math/reasoning traces. Inspect tools hint=true.",
+            "redhatai_variants": [
+                "RedHatAI/DeepSeek-R1-quantized.w4a16"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/deepseek-ai/DeepSeek-R1",
+                "https://huggingface.co/deepseek-ai/DeepSeek-R1/resolve/main/config.json"
+            ]
+        },
+        "deepseek-ai/DeepSeek-V4-Pro": {
+            "id": "deepseek-ai/DeepSeek-V4-Pro",
+            "author": "deepseek-ai",
+            "origin": "CN",
+            "license": "mit",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 1219458,
+            "likes": 5459,
+            "last_modified": "2026-06-22",
+            "params_total_B": 1598.84,
+            "params_active_B": 75.62,
+            "safetensors_dtypes": [
+                "BF16",
+                "I64",
+                "F32",
+                "F8_E4M3",
+                "I8"
+            ],
+            "supports_tools_hint": null,
+            "config_error": null,
+            "architecture": {
+                "kv_note": "exotic attention (compressed/sparse KV); the standard KV formula does NOT apply \u2014 use vendor memory guidance and mark as UNVERIFIED",
+                "model_type": "deepseek_v4",
+                "architectures": [
+                    "DeepseekV4ForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 61,
+                "num_attention_heads": 128,
+                "num_key_value_heads": 1,
+                "head_dim": 512,
+                "hidden_size": 7168,
+                "attention_type": "MQA",
+                "mla": null,
+                "layers_full_attention": 0,
+                "layers_sliding_attention": 61,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": 128,
+                "max_position_embeddings": 1048576,
+                "rope_scaling": {
+                    "beta_fast": 32,
+                    "beta_slow": 1,
+                    "factor": 16,
+                    "original_max_position_embeddings": 65536,
+                    "type": "yarn"
+                },
+                "vocab_size": 129280,
+                "intermediate_size": null,
+                "moe_intermediate_size": 3072,
+                "num_shared_experts": 1,
+                "is_moe": true,
+                "num_experts": 384,
+                "experts_per_token": 6,
+                "torch_dtype": "bfloat16",
+                "quantization": {
+                    "method": "fp8",
+                    "bits": null,
+                    "format": null,
+                    "kv_cache_scheme": null
+                },
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro",
+                "api": "https://huggingface.co/api/models/deepseek-ai/DeepSeek-V4-Pro",
+                "config": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/resolve/main/config.json",
+                "config_used": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/resolve/main/config.json"
+            },
+            "params_active_B_documented": 49.0,
+            "license_restrictions": "commercial OK (MIT)",
+            "use_cases": [
+                "reasoning",
+                "agentic",
+                "coding"
+            ],
+            "why_blurb": "Pick deepseek-ai/DeepSeek-V4-Pro when you need the 1.6T/49B knowledge-heavy sibling of Flash (1M context, MIT). The Pro-Max card reports LiveCodeBench 93.5, SWE Verified 80.6, SWE Pro 55.4, GPQA Diamond 90.1. The Hub card inspected here is still the preview SKU; DeepSeek-V4-Pro-0813 is the later official release \u2014 confirm the id at serve time. Inspect tools hint is null.",
+            "redhatai_variants": [
+                "RedHatAI/DeepSeek-V4-Pro",
+                "RedHatAI/DeepSeek-V4-Pro-NVFP4-FP8"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro",
+                "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/README.md"
+            ]
+        },
+        "google/gemma-4-12B-it": {
+            "id": "google/gemma-4-12B-it",
+            "author": "google",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": "https://ai.google.dev/gemma/docs/gemma_4_license",
+            "gated": "no",
+            "pipeline_tag": "any-to-any",
+            "library": "transformers",
+            "base_model": [
+                "google/gemma-4-12B"
+            ],
+            "downloads": 3242343,
+            "likes": 1467,
+            "last_modified": "2026-07-20",
+            "params_total_B": 11.96,
+            "params_active_B": 11.96,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "gemma4_unified_text",
+                "architectures": [
+                    "Gemma4UnifiedForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 48,
+                "num_attention_heads": 16,
+                "num_key_value_heads": 8,
+                "head_dim": 256,
+                "hidden_size": 3840,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 8,
+                "layers_sliding_attention": 40,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": 1024,
+                "max_position_embeddings": 262144,
+                "rope_scaling": {
+                    "full_attention": {
+                        "partial_rotary_factor": 0.25,
+                        "rope_theta": 1000000.0,
+                        "rope_type": "proportional"
+                    },
+                    "sliding_attention": {
+                        "rope_theta": 10000.0,
+                        "rope_type": "default"
+                    }
+                },
+                "vocab_size": 262144,
+                "intermediate_size": 15360,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": true
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/google/gemma-4-12B-it",
+                "api": "https://huggingface.co/api/models/google/gemma-4-12B-it",
+                "config": "https://huggingface.co/google/gemma-4-12B-it/resolve/main/config.json",
+                "config_used": "https://huggingface.co/google/gemma-4-12B-it/resolve/main/config.json"
+            },
+            "params_active_B_documented": 11.95,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "vision",
+                "chat"
+            ],
+            "why_blurb": "Pick google/gemma-4-12B-it as the US Apache any-to-any mid model (text/image/audio/video). Card: 11.95B, 256k, hybrid SWA+full. RedHatAI FP8-Dynamic and NVFP4 exist.",
+            "redhatai_variants": [
+                "RedHatAI/gemma-4-12B-it",
+                "RedHatAI/gemma-4-12B-it-FP8-Dynamic",
+                "RedHatAI/gemma-4-12B-it-NVFP4"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/google/gemma-4-12B-it",
+                "https://huggingface.co/google/gemma-4-31B-it/raw/main/README.md"
+            ]
+        },
+        "meta-llama/Llama-4-Scout-17B-16E-Instruct": {
+            "id": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+            "author": "meta-llama",
+            "origin": "US",
+            "license": "other:llama4",
+            "license_name": "llama4",
+            "license_link": null,
+            "gated": "manual",
+            "pipeline_tag": "image-text-to-text",
+            "library": "transformers",
+            "base_model": [
+                "meta-llama/Llama-4-Scout-17B-16E"
+            ],
+            "downloads": 411931,
+            "likes": 1333,
+            "last_modified": "2025-05-22",
+            "params_total_B": 108.642,
+            "params_active_B": 18.05,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": null,
+            "config_error": "original config.json gated (HTTP 401); architecture read from mirror unsloth/Llama-4-Scout-17B-16E-Instruct \u2014 verify against the original once you have a token",
+            "architecture": {
+                "kv_note": null,
+                "model_type": "llama4_text",
+                "architectures": [
+                    "Llama4ForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 48,
+                "num_attention_heads": 40,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 5120,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 48,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 10485760,
+                "rope_scaling": {
+                    "factor": 16.0,
+                    "high_freq_factor": 1.0,
+                    "low_freq_factor": 1.0,
+                    "original_max_position_embeddings": 8192,
+                    "rope_type": "llama3"
+                },
+                "vocab_size": 202048,
+                "intermediate_size": 8192,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": true,
+                "num_experts": 16,
+                "experts_per_token": 1,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct",
+                "api": "https://huggingface.co/api/models/meta-llama/Llama-4-Scout-17B-16E-Instruct",
+                "config": "https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct/resolve/main/config.json",
+                "config_used": "https://huggingface.co/unsloth/Llama-4-Scout-17B-16E-Instruct/resolve/main/config.json"
+            },
+            "params_active_B_documented": 17.0,
+            "license_restrictions": "Llama 4 Community: MAU\u2264700M; Built with Llama; EU multimodal ban for EU-domiciled orgs",
+            "use_cases": [
+                "vision",
+                "summarisation"
+            ],
+            "why_blurb": "Pick meta-llama/Llama-4-Scout-17B-16E-Instruct for US-origin very-long-context vision (config 10,485,760; chunked attention 8192). Gated manual; ~109B/17B MoE. In the RHAIS 3.0 validated table (INT4, FP8 ModelCar). Fail Apache/MIT and no-gated filters. Architecture read from the unsloth mirror when no HF token.",
+            "redhatai_variants": [
+                "RedHatAI/Llama-4-Scout-17B-16E-Instruct",
+                "RedHatAI/Llama-4-Scout-17B-16E-Instruct-FP8-dynamic",
+                "RedHatAI/Llama-4-Scout-17B-16E-Instruct-FP8-block",
+                "RedHatAI/Llama-4-Scout-17B-16E-Instruct-NVFP4",
+                "RedHatAI/Llama-4-Scout-17B-16E-Instruct-quantized.w4a16"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct",
+                "https://huggingface.co/RedHatAI/Llama-4-Scout-17B-16E-Instruct/raw/main/LICENSE",
+                "https://developer.meta.com/ai/faq/",
+                "https://docs.redhat.com/en/documentation/red_hat_ai_inference_server/3.0/html/validated_models/red_hat_ai_validated_models"
+            ]
+        },
+        "mistralai/Mistral-Small-3.1-24B-Instruct-2503": {
+            "id": "mistralai/Mistral-Small-3.1-24B-Instruct-2503",
+            "author": "mistralai",
+            "origin": "FR",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": null,
+            "library": "vllm",
+            "base_model": [
+                "mistralai/Mistral-Small-3.1-24B-Base-2503"
+            ],
+            "downloads": 264646,
+            "likes": 1377,
+            "last_modified": "2025-12-22",
+            "params_total_B": 24.011,
+            "params_active_B": 24.011,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": null,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "mistral",
+                "architectures": [
+                    "Mistral3ForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 40,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 5120,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 40,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 131072,
+                "rope_scaling": null,
+                "vocab_size": 131072,
+                "intermediate_size": 32768,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": null
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503",
+                "api": "https://huggingface.co/api/models/mistralai/Mistral-Small-3.1-24B-Instruct-2503",
+                "config": "https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503/resolve/main/config.json",
+                "config_used": "https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503/resolve/main/config.json"
+            },
+            "params_active_B_documented": 24.011,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "vision",
+                "chat"
+            ],
+            "why_blurb": "Pick mistralai/Mistral-Small-3.1-24B-Instruct-2503 as the RHAIS 3.0-validated 24B Apache VLM (INT4/INT8/FP8 + ModelCar). Dense GQA, 131k, BF16. Inspect tools hint is null \u2014 do not claim template-proven tool calling.",
+            "redhatai_variants": [
+                "RedHatAI/Mistral-Small-3.1-24B-Instruct-2503",
+                "RedHatAI/Mistral-Small-3.1-24B-Instruct-2503-FP8-dynamic",
+                "RedHatAI/Mistral-Small-3.1-24B-Instruct-2503-quantized.w4a16",
+                "RedHatAI/Mistral-Small-3.1-24B-Instruct-2503-quantized.w8a8"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503",
+                "https://docs.redhat.com/en/documentation/red_hat_ai_inference_server/3.0/html/validated_models/red_hat_ai_validated_models"
+            ]
+        },
+        "Qwen/Qwen3-Embedding-8B": {
+            "id": "Qwen/Qwen3-Embedding-8B",
+            "author": "Qwen",
+            "origin": "CN",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "feature-extraction",
+            "library": "sentence-transformers",
+            "base_model": [
+                "Qwen/Qwen3-8B-Base"
+            ],
+            "downloads": 2877542,
+            "likes": 776,
+            "last_modified": "2025-07-07",
+            "params_total_B": 7.567,
+            "params_active_B": 7.567,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "qwen3",
+                "architectures": [
+                    "Qwen3ForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 36,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 4096,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 36,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 40960,
+                "rope_scaling": null,
+                "vocab_size": 151665,
+                "intermediate_size": 12288,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/Qwen/Qwen3-Embedding-8B",
+                "api": "https://huggingface.co/api/models/Qwen/Qwen3-Embedding-8B",
+                "config": "https://huggingface.co/Qwen/Qwen3-Embedding-8B/resolve/main/config.json",
+                "config_used": "https://huggingface.co/Qwen/Qwen3-Embedding-8B/resolve/main/config.json"
+            },
+            "params_active_B_documented": 7.567,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "embeddings"
+            ],
+            "why_blurb": "Pick Qwen/Qwen3-Embedding-8B as the default embedder. It is Apache-2.0, instruction-aware, MRL dims 32\u20134096, 100+ languages, and the card claims MTEB multilingual 70.58 as of 2025-06-05 (2026 rank UNVERIFIED). Config max_pos 40960; card says 32k \u2014 use 32k as the product window.",
+            "redhatai_variants": [
+                "RedHatAI/Qwen3-Embedding-8B"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/Qwen/Qwen3-Embedding-8B",
+                "https://huggingface.co/Qwen/Qwen3-Embedding-8B/raw/main/README.md"
+            ]
+        },
+        "BAAI/bge-m3": {
+            "id": "BAAI/bge-m3",
+            "author": "BAAI",
+            "origin": "CN",
+            "license": "mit",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "sentence-similarity",
+            "library": "sentence-transformers",
+            "base_model": null,
+            "downloads": 35606684,
+            "likes": 3408,
+            "last_modified": "2024-07-03",
+            "params_total_B": null,
+            "params_active_B": null,
+            "safetensors_dtypes": [],
+            "supports_tools_hint": null,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "xlm-roberta",
+                "architectures": [
+                    "XLMRobertaModel"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 24,
+                "num_attention_heads": 16,
+                "num_key_value_heads": 16,
+                "head_dim": 64,
+                "hidden_size": 1024,
+                "attention_type": "MHA",
+                "mla": null,
+                "layers_full_attention": 24,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 8194,
+                "rope_scaling": null,
+                "vocab_size": 250002,
+                "intermediate_size": 4096,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "float32",
+                "quantization": null,
+                "tie_word_embeddings": null
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/BAAI/bge-m3",
+                "api": "https://huggingface.co/api/models/BAAI/bge-m3",
+                "config": "https://huggingface.co/BAAI/bge-m3/resolve/main/config.json",
+                "config_used": "https://huggingface.co/BAAI/bge-m3/resolve/main/config.json"
+            },
+            "params_active_B_documented": null,
+            "license_restrictions": "commercial OK (MIT)",
+            "use_cases": [
+                "embeddings"
+            ],
+            "why_blurb": "Pick BAAI/bge-m3 as the mature MIT multilingual bi-encoder when you want encoder tooling rather than a Qwen3 decoder embedder. HF safetensors.total is missing (params_total_B null). Context 8194. CN origin.",
+            "redhatai_variants": [
+                "RedHatAI/bge-m3"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/BAAI/bge-m3"
+            ]
+        },
+        "ibm-granite/granite-embedding-small-english-r2": {
+            "id": "ibm-granite/granite-embedding-small-english-r2",
+            "author": "ibm-granite",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "feature-extraction",
+            "library": "sentence-transformers",
+            "base_model": null,
+            "downloads": 4735516,
+            "likes": 75,
+            "last_modified": "2026-01-21",
+            "params_total_B": 0.048,
+            "params_active_B": 0.048,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": null,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "modernbert",
+                "architectures": [
+                    "ModernBertModel"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 12,
+                "num_attention_heads": 12,
+                "num_key_value_heads": 12,
+                "head_dim": 32,
+                "hidden_size": 384,
+                "attention_type": "MHA",
+                "mla": null,
+                "layers_full_attention": 12,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 8192,
+                "rope_scaling": null,
+                "vocab_size": 50368,
+                "intermediate_size": 1536,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": null
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/ibm-granite/granite-embedding-small-english-r2",
+                "api": "https://huggingface.co/api/models/ibm-granite/granite-embedding-small-english-r2",
+                "config": "https://huggingface.co/ibm-granite/granite-embedding-small-english-r2/resolve/main/config.json",
+                "config_used": "https://huggingface.co/ibm-granite/granite-embedding-small-english-r2/resolve/main/config.json"
+            },
+            "params_active_B_documented": 0.048,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "embeddings"
+            ],
+            "why_blurb": "Pick ibm-granite/granite-embedding-small-english-r2 as the US-origin Apache English embedder (47.7M, ModernBERT, 8k). Use when origin=US or the embedder must share a small CPU/GPU with the generator. Not a multilingual MTEB competitor to Qwen3-Embedding-8B.",
+            "redhatai_variants": [
+                "RedHatAI/granite-embedding-english-r2"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/ibm-granite/granite-embedding-small-english-r2"
+            ]
+        },
+        "Qwen/Qwen3-Reranker-4B": {
+            "id": "Qwen/Qwen3-Reranker-4B",
+            "author": "Qwen",
+            "origin": "CN",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "text-ranking",
+            "library": "transformers",
+            "base_model": [
+                "Qwen/Qwen3-4B-Base"
+            ],
+            "downloads": 2784865,
+            "likes": 152,
+            "last_modified": "2026-04-16",
+            "params_total_B": 4.022,
+            "params_active_B": 4.022,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": false,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "qwen3",
+                "architectures": [
+                    "Qwen3ForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 36,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 2560,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 36,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 40960,
+                "rope_scaling": null,
+                "vocab_size": 151669,
+                "intermediate_size": 9728,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": true
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/Qwen/Qwen3-Reranker-4B",
+                "api": "https://huggingface.co/api/models/Qwen/Qwen3-Reranker-4B",
+                "config": "https://huggingface.co/Qwen/Qwen3-Reranker-4B/resolve/main/config.json",
+                "config_used": "https://huggingface.co/Qwen/Qwen3-Reranker-4B/resolve/main/config.json"
+            },
+            "params_active_B_documented": 4.022,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "rerank"
+            ],
+            "why_blurb": "Pick Qwen/Qwen3-Reranker-4B as the matching ranker for Qwen3-Embedding (pipeline_tag=text-ranking, Apache-2.0, 4.0B). Inspect tools hint=false (expected). 0.6B/8B siblings exist if memory is tight.",
+            "redhatai_variants": [],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/Qwen/Qwen3-Reranker-4B"
+            ]
+        },
+        "openai/whisper-large-v3": {
+            "id": "openai/whisper-large-v3",
+            "author": "openai",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "automatic-speech-recognition",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 4873023,
+            "likes": 6162,
+            "last_modified": "2024-08-12",
+            "params_total_B": 1.543,
+            "params_active_B": 1.543,
+            "safetensors_dtypes": [
+                "F16"
+            ],
+            "supports_tools_hint": null,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "whisper",
+                "architectures": [
+                    "WhisperForConditionalGeneration"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 32,
+                "num_attention_heads": null,
+                "num_key_value_heads": null,
+                "head_dim": null,
+                "hidden_size": null,
+                "attention_type": "MHA",
+                "mla": null,
+                "layers_full_attention": 32,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": null,
+                "rope_scaling": null,
+                "vocab_size": 51866,
+                "intermediate_size": null,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "float16",
+                "quantization": null,
+                "tie_word_embeddings": null
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/openai/whisper-large-v3",
+                "api": "https://huggingface.co/api/models/openai/whisper-large-v3",
+                "config": "https://huggingface.co/openai/whisper-large-v3/resolve/main/config.json",
+                "config_used": "https://huggingface.co/openai/whisper-large-v3/resolve/main/config.json"
+            },
+            "params_active_B_documented": 1.543,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "speech"
+            ],
+            "why_blurb": "Pick openai/whisper-large-v3 as the default short-form ASR model. Apache-2.0, 1.54B, FP16 encoder-decoder. Decoder KV is over max_target_positions=448, not a 128k LLM window. RedHatAI ships FP8-dynamic, w4a16, w8a8.",
+            "redhatai_variants": [
+                "RedHatAI/whisper-large-v3-FP8-dynamic",
+                "RedHatAI/whisper-large-v3-quantized.w4a16",
+                "RedHatAI/whisper-large-v3-quantized.w8a8"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/openai/whisper-large-v3"
+            ]
+        },
+        "ibm-granite/granite-speech-4.1-2b": {
+            "id": "ibm-granite/granite-speech-4.1-2b",
+            "author": "ibm-granite",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "automatic-speech-recognition",
+            "library": "transformers",
+            "base_model": [
+                "ibm-granite/granite-4.0-1b-base"
+            ],
+            "downloads": 295618,
+            "likes": 158,
+            "last_modified": "2026-06-12",
+            "params_total_B": 2.313,
+            "params_active_B": 2.313,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": false,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "granite",
+                "architectures": [
+                    "GraniteSpeechForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 40,
+                "num_attention_heads": 16,
+                "num_key_value_heads": 4,
+                "head_dim": 128,
+                "hidden_size": 2048,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 40,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 4096,
+                "rope_scaling": {
+                    "rope_theta": 10000,
+                    "rope_type": "default"
+                },
+                "vocab_size": 100353,
+                "intermediate_size": 4096,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/ibm-granite/granite-speech-4.1-2b",
+                "api": "https://huggingface.co/api/models/ibm-granite/granite-speech-4.1-2b",
+                "config": "https://huggingface.co/ibm-granite/granite-speech-4.1-2b/resolve/main/config.json",
+                "config_used": "https://huggingface.co/ibm-granite/granite-speech-4.1-2b/resolve/main/config.json"
+            },
+            "params_active_B_documented": 2.313,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "speech"
+            ],
+            "why_blurb": "Pick ibm-granite/granite-speech-4.1-2b as the US Apache ASR when the rest of the stack is Granite. 2.31B; text decoder 131k is NOT the speech window \u2014 config text max_pos is 4096.",
+            "redhatai_variants": [],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/ibm-granite/granite-speech-4.1-2b"
+            ]
+        },
+        "google/gemma-4-E4B-it": {
+            "id": "google/gemma-4-E4B-it",
+            "author": "google",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": "https://ai.google.dev/gemma/docs/gemma_4_license",
+            "gated": "no",
+            "pipeline_tag": "any-to-any",
+            "library": "transformers",
+            "base_model": [
+                "google/gemma-4-E4B"
+            ],
+            "downloads": 5464814,
+            "likes": 1487,
+            "last_modified": "2026-07-20",
+            "params_total_B": 7.996,
+            "params_active_B": 7.996,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "gemma4_text",
+                "architectures": [
+                    "Gemma4ForConditionalGeneration"
+                ],
+                "nested_text_config": "text_config",
+                "num_hidden_layers": 42,
+                "num_attention_heads": 8,
+                "num_key_value_heads": 2,
+                "head_dim": 256,
+                "hidden_size": 2560,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 7,
+                "layers_sliding_attention": 35,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": 512,
+                "max_position_embeddings": 131072,
+                "rope_scaling": {
+                    "full_attention": {
+                        "partial_rotary_factor": 0.25,
+                        "rope_theta": 1000000.0,
+                        "rope_type": "proportional"
+                    },
+                    "sliding_attention": {
+                        "rope_theta": 10000.0,
+                        "rope_type": "default"
+                    }
+                },
+                "vocab_size": 262144,
+                "intermediate_size": 10240,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": true
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/google/gemma-4-E4B-it",
+                "api": "https://huggingface.co/api/models/google/gemma-4-E4B-it",
+                "config": "https://huggingface.co/google/gemma-4-E4B-it/resolve/main/config.json",
+                "config_used": "https://huggingface.co/google/gemma-4-E4B-it/resolve/main/config.json"
+            },
+            "params_active_B_documented": 4.5,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "edge",
+                "vision",
+                "chat"
+            ],
+            "why_blurb": "Pick google/gemma-4-E4B-it for edge any-to-any. Card: 4.5B effective / 8B with embeddings (PLE); 128k; text+image+audio. Apache-2.0, US, ungated. HF ST 8.0B. RedHatAI/gemma-4-E4B-it exists; no FP8 sibling found in the Aug 2026 scan.",
+            "redhatai_variants": [
+                "RedHatAI/gemma-4-E4B-it"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/google/gemma-4-E4B-it",
+                "https://huggingface.co/google/gemma-4-31B-it/raw/main/README.md"
+            ]
+        },
+        "openai/gpt-oss-20b": {
+            "id": "openai/gpt-oss-20b",
+            "author": "openai",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 7682588,
+            "likes": 4928,
+            "last_modified": "2025-08-26",
+            "params_total_B": 21.512,
+            "params_active_B": 4.79,
+            "safetensors_dtypes": [
+                "BF16",
+                "U8"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "gpt_oss",
+                "architectures": [
+                    "GptOssForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 24,
+                "num_attention_heads": 64,
+                "num_key_value_heads": 8,
+                "head_dim": 64,
+                "hidden_size": 2880,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 12,
+                "layers_sliding_attention": 12,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": 128,
+                "max_position_embeddings": 131072,
+                "rope_scaling": {
+                    "beta_fast": 32.0,
+                    "beta_slow": 1.0,
+                    "factor": 32.0,
+                    "original_max_position_embeddings": 4096,
+                    "rope_type": "yarn",
+                    "truncate": false
+                },
+                "vocab_size": 201088,
+                "intermediate_size": 2880,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": true,
+                "num_experts": 32,
+                "experts_per_token": 4,
+                "torch_dtype": null,
+                "quantization": {
+                    "method": "mxfp4",
+                    "bits": 4,
+                    "format": null,
+                    "kv_cache_scheme": null
+                },
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/openai/gpt-oss-20b",
+                "api": "https://huggingface.co/api/models/openai/gpt-oss-20b",
+                "config": "https://huggingface.co/openai/gpt-oss-20b/resolve/main/config.json",
+                "config_used": "https://huggingface.co/openai/gpt-oss-20b/resolve/main/config.json"
+            },
+            "params_active_B_documented": 3.6,
+            "license_restrictions": "commercial OK (Apache-2.0); USAGE_POLICY = comply with applicable law",
+            "use_cases": [
+                "edge",
+                "coding",
+                "chat"
+            ],
+            "why_blurb": "Pick openai/gpt-oss-20b as the US Apache local/IDE model. Card: 21B/3.6B, MXFP4, ~16GB, native function calling. Inspect tools hint=true. Use when gpt-oss-120b does not fit.",
+            "redhatai_variants": [
+                "RedHatAI/gpt-oss-20b",
+                "RedHatAI/gpt-oss-20b-speculator.eagle3"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/openai/gpt-oss-20b",
+                "https://huggingface.co/openai/gpt-oss-120b/raw/main/README.md"
+            ]
+        },
+        "microsoft/Phi-4-mini-instruct": {
+            "id": "microsoft/Phi-4-mini-instruct",
+            "author": "microsoft",
+            "origin": "US",
+            "license": "mit",
+            "license_name": null,
+            "license_link": "https://huggingface.co/microsoft/Phi-4-mini-instruct/resolve/main/LICENSE",
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 488163,
+            "likes": 814,
+            "last_modified": "2025-12-10",
+            "params_total_B": 3.836,
+            "params_active_B": 3.836,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": true,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "phi3",
+                "architectures": [
+                    "Phi3ForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 32,
+                "num_attention_heads": 24,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 3072,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 0,
+                "layers_sliding_attention": 32,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": 262144,
+                "max_position_embeddings": 131072,
+                "rope_scaling": {
+                    "long_factor": [
+                        1,
+                        1.118320672,
+                        1.250641126,
+                        1.398617824,
+                        1.564103225,
+                        1.74916897,
+                        1.956131817,
+                        2.187582649,
+                        2.446418898,
+                        2.735880826,
+                        3.059592084,
+                        3.421605075,
+                        3.826451687,
+                        4.279200023,
+                        4.785517845,
+                        5.351743533,
+                        5.984965424,
+                        6.693110555,
+                        7.485043894,
+                        8.370679318,
+                        9.36110372,
+                        10.4687158,
+                        11.70738129,
+                        13.09260651,
+                        14.64173252,
+                        16.37415215,
+                        18.31155283,
+                        20.47818807,
+                        22.90118105,
+                        25.61086418,
+                        28.64115884,
+                        32.03,
+                        32.1,
+                        32.13,
+                        32.23,
+                        32.6,
+                        32.61,
+                        32.64,
+                        32.66,
+                        32.7,
+                        32.71,
+                        32.93,
+                        32.97,
+                        33.28,
+                        33.49,
+                        33.5,
+                        44.16,
+                        47.77
+                    ],
+                    "short_factor": [
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "type": "longrope"
+                },
+                "vocab_size": 200064,
+                "intermediate_size": 8192,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": true
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/microsoft/Phi-4-mini-instruct",
+                "api": "https://huggingface.co/api/models/microsoft/Phi-4-mini-instruct",
+                "config": "https://huggingface.co/microsoft/Phi-4-mini-instruct/resolve/main/config.json",
+                "config_used": "https://huggingface.co/microsoft/Phi-4-mini-instruct/resolve/main/config.json"
+            },
+            "params_active_B_documented": 3.836,
+            "license_restrictions": "commercial OK (MIT)",
+            "use_cases": [
+                "edge",
+                "chat"
+            ],
+            "why_blurb": "Pick microsoft/Phi-4-mini-instruct as the US MIT 3.8B long-context edge chat model (131k GQA). Inspect tools hint=true. RedHatAI FP8-dynamic is in the March 2026 validated collection.",
+            "redhatai_variants": [
+                "RedHatAI/Phi-4-mini-instruct-FP8-dynamic",
+                "RedHatAI/Phi-4-mini-instruct-quantized.w8a8"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/microsoft/Phi-4-mini-instruct",
+                "https://huggingface.co/collections/RedHatAI/red-hat-ai-validated-models-march-2026"
+            ]
+        },
+        "meta-llama/Llama-3.2-3B-Instruct": {
+            "id": "meta-llama/Llama-3.2-3B-Instruct",
+            "author": "meta-llama",
+            "origin": "US",
+            "license": "llama3.2",
+            "license_name": null,
+            "license_link": null,
+            "gated": "manual",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 1102483,
+            "likes": 2434,
+            "last_modified": "2024-10-24",
+            "params_total_B": 3.213,
+            "params_active_B": 3.213,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": null,
+            "config_error": "original config.json gated (HTTP 401); architecture read from mirror unsloth/Llama-3.2-3B-Instruct \u2014 verify against the original once you have a token",
+            "architecture": {
+                "kv_note": null,
+                "model_type": "llama",
+                "architectures": [
+                    "LlamaForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 28,
+                "num_attention_heads": 24,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 3072,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 28,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 131072,
+                "rope_scaling": {
+                    "factor": 32.0,
+                    "high_freq_factor": 4.0,
+                    "low_freq_factor": 1.0,
+                    "original_max_position_embeddings": 8192,
+                    "rope_type": "llama3"
+                },
+                "vocab_size": 128256,
+                "intermediate_size": 8192,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": true
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct",
+                "api": "https://huggingface.co/api/models/meta-llama/Llama-3.2-3B-Instruct",
+                "config": "https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct/resolve/main/config.json",
+                "config_used": "https://huggingface.co/unsloth/Llama-3.2-3B-Instruct/resolve/main/config.json"
+            },
+            "params_active_B_documented": 3.213,
+            "license_restrictions": "Llama 3.2 Community: MAU\u2264700M; Built with Llama + AUP",
+            "use_cases": [
+                "edge",
+                "chat"
+            ],
+            "why_blurb": "Pick meta-llama/Llama-3.2-3B-Instruct as a US 3.2B gated edge chat model (131k). Fail no-gated and Apache/MIT filters. Architecture from unsloth mirror without a token.",
+            "redhatai_variants": [
+                "RedHatAI/Llama-3.2-3B-Instruct-FP8",
+                "RedHatAI/Llama-3.2-3B-Instruct-FP8-dynamic",
+                "RedHatAI/Llama-3.2-3B-Instruct-quantized.w8a8"
+            ],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct"
+            ]
+        },
+        "meta-llama/Llama-3.1-8B-Instruct": {
+            "id": "meta-llama/Llama-3.1-8B-Instruct",
+            "author": "meta-llama",
+            "origin": "US",
+            "license": "llama3.1",
+            "license_name": null,
+            "license_link": null,
+            "gated": "manual",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": "meta-llama/Meta-Llama-3.1-8B",
+            "downloads": 7199331,
+            "likes": 6626,
+            "last_modified": "2024-09-25",
+            "params_total_B": 8.03,
+            "params_active_B": 8.03,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": null,
+            "config_error": "original config.json gated (HTTP 401); architecture read from mirror unsloth/Llama-3.1-8B-Instruct \u2014 verify against the original once you have a token",
+            "architecture": {
+                "kv_note": null,
+                "model_type": "llama",
+                "architectures": [
+                    "LlamaForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 32,
+                "num_attention_heads": 32,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 4096,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 32,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 131072,
+                "rope_scaling": {
+                    "factor": 8.0,
+                    "high_freq_factor": 4.0,
+                    "low_freq_factor": 1.0,
+                    "original_max_position_embeddings": 8192,
+                    "rope_type": "llama3"
+                },
+                "vocab_size": 128256,
+                "intermediate_size": 14336,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct",
+                "api": "https://huggingface.co/api/models/meta-llama/Llama-3.1-8B-Instruct",
+                "config": "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/resolve/main/config.json",
+                "config_used": "https://huggingface.co/unsloth/Llama-3.1-8B-Instruct/resolve/main/config.json"
+            },
+            "params_active_B_documented": 8.03,
+            "license_restrictions": "Llama 3.1 Community: MAU\u2264700M; Built with Llama + AUP",
+            "use_cases": [
+                "chat",
+                "fine-tune-base",
+                "edge"
+            ],
+            "why_blurb": "Pick meta-llama/Llama-3.1-8B-Instruct as the RHAIS 3.0-validated US 8B (INT4/INT8/FP8 + ModelCar). Gated; Llama 3.1 licence. Prefer Qwen3-8B or Granite-4.1-8B when the filter is Apache/MIT or no-gated.",
+            "redhatai_variants": [
+                "RedHatAI/Llama-3.1-8B-Instruct",
+                "RedHatAI/Meta-Llama-3.1-8B-Instruct-FP8",
+                "RedHatAI/Meta-Llama-3.1-8B-Instruct-FP8-dynamic",
+                "RedHatAI/Meta-Llama-3.1-8B-Instruct-quantized.w4a16",
+                "RedHatAI/Meta-Llama-3.1-8B-Instruct-quantized.w8a8"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct",
+                "https://docs.redhat.com/en/documentation/red_hat_ai_inference_server/3.0/html/validated_models/red_hat_ai_validated_models"
+            ]
+        },
+        "microsoft/phi-4": {
+            "id": "microsoft/phi-4",
+            "author": "microsoft",
+            "origin": "US",
+            "license": "mit",
+            "license_name": null,
+            "license_link": "https://huggingface.co/microsoft/phi-4/resolve/main/LICENSE",
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 687895,
+            "likes": 2291,
+            "last_modified": "2026-07-14",
+            "params_total_B": 14.66,
+            "params_active_B": 14.66,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": false,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "phi3",
+                "architectures": [
+                    "Phi3ForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 40,
+                "num_attention_heads": 40,
+                "num_key_value_heads": 10,
+                "head_dim": 128,
+                "hidden_size": 5120,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 40,
+                "layers_sliding_attention": 0,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": null,
+                "max_position_embeddings": 16384,
+                "rope_scaling": null,
+                "vocab_size": 100352,
+                "intermediate_size": 17920,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/microsoft/phi-4",
+                "api": "https://huggingface.co/api/models/microsoft/phi-4",
+                "config": "https://huggingface.co/microsoft/phi-4/resolve/main/config.json",
+                "config_used": "https://huggingface.co/microsoft/phi-4/resolve/main/config.json"
+            },
+            "params_active_B_documented": 14.66,
+            "license_restrictions": "commercial OK (MIT)",
+            "use_cases": [
+                "chat",
+                "edge"
+            ],
+            "why_blurb": "Pick microsoft/phi-4 as the RHAIS 3.0-validated US MIT 14.7B dense chat model (16k context). INT4/INT8/FP8 + ModelCar in the 3.0 table. Inspect tools hint=false.",
+            "redhatai_variants": [
+                "RedHatAI/phi-4",
+                "RedHatAI/phi-4-FP8-dynamic",
+                "RedHatAI/phi-4-quantized.w4a16",
+                "RedHatAI/phi-4-quantized.w8a8"
+            ],
+            "validated": "rhais",
+            "sources": [
+                "https://huggingface.co/microsoft/phi-4",
+                "https://docs.redhat.com/en/documentation/red_hat_ai_inference_server/3.0/html/validated_models/red_hat_ai_validated_models"
+            ]
+        },
+        "allenai/Olmo-3-1125-32B": {
+            "id": "allenai/Olmo-3-1125-32B",
+            "author": "allenai",
+            "origin": "US",
+            "license": "apache-2.0",
+            "license_name": null,
+            "license_link": null,
+            "gated": "no",
+            "pipeline_tag": "text-generation",
+            "library": "transformers",
+            "base_model": null,
+            "downloads": 48909,
+            "likes": 125,
+            "last_modified": "2025-12-03",
+            "params_total_B": 32.234,
+            "params_active_B": 32.234,
+            "safetensors_dtypes": [
+                "BF16"
+            ],
+            "supports_tools_hint": null,
+            "config_error": null,
+            "architecture": {
+                "kv_note": null,
+                "model_type": "olmo3",
+                "architectures": [
+                    "Olmo3ForCausalLM"
+                ],
+                "nested_text_config": null,
+                "num_hidden_layers": 64,
+                "num_attention_heads": 40,
+                "num_key_value_heads": 8,
+                "head_dim": 128,
+                "hidden_size": 5120,
+                "attention_type": "GQA",
+                "mla": null,
+                "layers_full_attention": 16,
+                "layers_sliding_attention": 48,
+                "layers_mamba_or_linear": 0,
+                "sliding_window": 4096,
+                "max_position_embeddings": 65536,
+                "rope_scaling": {
+                    "attention_factor": 1.2079441541679836,
+                    "beta_fast": 32.0,
+                    "beta_slow": 1.0,
+                    "factor": 8.0,
+                    "original_max_position_embeddings": 8192,
+                    "rope_type": "yarn"
+                },
+                "vocab_size": 100278,
+                "intermediate_size": 27648,
+                "moe_intermediate_size": null,
+                "num_shared_experts": null,
+                "is_moe": false,
+                "num_experts": null,
+                "experts_per_token": null,
+                "torch_dtype": "bfloat16",
+                "quantization": null,
+                "tie_word_embeddings": false
+            },
+            "urls": {
+                "model_card": "https://huggingface.co/allenai/Olmo-3-1125-32B",
+                "api": "https://huggingface.co/api/models/allenai/Olmo-3-1125-32B",
+                "config": "https://huggingface.co/allenai/Olmo-3-1125-32B/resolve/main/config.json",
+                "config_used": "https://huggingface.co/allenai/Olmo-3-1125-32B/resolve/main/config.json"
+            },
+            "params_active_B_documented": 32.234,
+            "license_restrictions": "commercial OK (Apache-2.0)",
+            "use_cases": [
+                "fine-tune-base"
+            ],
+            "why_blurb": "Pick allenai/Olmo-3-1125-32B as the US Apache 32B fine-tune base when you need open training lineage. Dense hybrid SWA+full, config 65536 (fails a \u2265128k filter). This is a base checkpoint, not instruct. Inspect tools hint is null.",
+            "redhatai_variants": [],
+            "validated": null,
+            "sources": [
+                "https://huggingface.co/allenai/Olmo-3-1125-32B"
+            ]
+        }
+    }
+}

@@ -1,0 +1,1077 @@
+{
+  "_meta": {
+    "retrieved": "2026-08-19",
+    "description": "Machine-readable GPU/node catalog distilled from research/01-gpu-hardware-catalog.md for scripts/size.py. TFLOPS are DENSE (NVIDIA datasheet sparse values halved; Blackwell Ultra FP4 uses NVIDIA's printed dense figure). memory_gb in vendor GB. For GB200/GB300 the gpu rows are per-GPU (rack totals in notes). 'mig' = NVIDIA MIG or AMD SR-IOV/compute partitioning support (see notes). list_price_usd is null unless vendor-published (only Intel Gaudi 3 kit); all other prices in notes are UNVERIFIED reseller/analyst figures. gpus_per_node_default duplicates typical_gpus_per_node for size.py. Node it_power_w null = vendor does not publish max system power (UNVERIFIED).",
+    "units": {
+      "memory_gb": "GB (10^9, as printed by vendor)",
+      "mem_bw_tbps": "TB/s",
+      "*_tflops": "dense TFLOPS",
+      "tdp_w": "W (max/configurable upper bound)",
+      "nvlink_gbps": "GB/s bidirectional per GPU (null if no NVLink)",
+      "host_ram_gb": "GB",
+      "local_nvme_tb": "TB raw",
+      "it_power_w": "W max system"
+    },
+    "sources": [
+      "research/01-gpu-hardware-catalog.md",
+      "https://www.nvidia.com/en-us/data-center/a100/",
+      "https://www.nvidia.com/en-us/data-center/h100/",
+      "https://www.nvidia.com/en-us/data-center/h200/",
+      "https://www.nvidia.com/en-us/data-center/l4/",
+      "https://www.nvidia.com/en-us/data-center/l40s/",
+      "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+      "https://www.nvidia.com/en-us/data-center/hgx/",
+      "https://www.nvidia.com/en-us/data-center/dgx-b200/",
+      "https://www.nvidia.com/en-us/data-center/dgx-b300/",
+      "https://www.nvidia.com/en-us/data-center/gb200-nvl72/",
+      "https://www.nvidia.com/en-us/data-center/gb300-nvl72/",
+      "https://www.nvidia.com/en-us/data-center/nvlink/",
+      "https://www.nvidia.com/en-us/data-center/vera-rubin-nvl72",
+      "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html",
+      "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/",
+      "https://www.primeline-solutions.com/media/categories/server/nach-gpu/nvidia-hgx-h200/nvidia-blackwell-b200-datasheet.pdf",
+      "https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html",
+      "https://docs.nvidia.com/dgx/dgxb200-user-guide/dgxb200-user-guide.pdf",
+      "https://docs.nvidia.com/dgx/dgxb300-user-guide/dgxb300-user-guide.pdf",
+      "https://resources.nvidia.com/en-us-dgx-systems/dgx-h200-datasheet",
+      "https://docs.nvidia.com/enterprise-reference-architectures/nvl72-ai-factory/latest/components.html",
+      "https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html",
+      "https://www.amd.com/en/products/accelerators/instinct/mi300/mi325x.html",
+      "https://www.amd.com/en/products/accelerators/instinct/mi350/mi350x.html",
+      "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html",
+      "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-platform-data-sheet.pdf",
+      "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/product-briefs/amd-instinct-mi350x-platform-brochure.pdf",
+      "https://instinct.docs.amd.com/projects/amdgpu-docs/en/latest/gpu-partitioning/mi300x/overview.html",
+      "https://cdrdv2.intel.com/v1/dl/getContent/817486",
+      "https://cdrdv2.intel.com/v1/dl/getContent/817487",
+      "https://newsroom.intel.com/artificial-intelligence/intel-gaudi-enables-lower-cost-choice-for-genai-2",
+      "https://docs.habana.ai/en/latest/Virtualization/Configuring_VMs_on_Gaudi.html",
+      "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9680",
+      "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9680l",
+      "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9685l",
+      "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9780",
+      "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9785l",
+      "https://www.dell.com/en-us/shop/ipovw/poweredge-xe8640",
+      "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+      "https://www.hpe.com/us/en/collaterals/collateral.a00073553enw.html",
+      "https://www.hpe.com/us/en/collaterals/collateral.a50004292enw.html",
+      "https://www.hpe.com/us/en/collaterals/collateral.a50009220enw.html",
+      "https://www.hpe.com/us/en/collaterals/collateral.a00047453enw.html",
+      "https://lenovopress.lenovo.com/lp1909-thinksystem-sr680a-v3-server",
+      "https://lenovopress.lenovo.com/lp2247-thinksystem-sr680a-v3-with-b200",
+      "https://lenovopress.lenovo.com/lp1980-thinksystem-sr780a-v3-server",
+      "https://lenovopress.lenovo.com/lp1910-thinksystem-sr685a-v3-server",
+      "https://lenovopress.lenovo.com/lp2264-thinksystem-sr680a-v4-server",
+      "https://lenovopress.lenovo.com/lp1611-thinksystem-sr675-v3-server",
+      "https://www.supermicro.com/en/products/system/gpu/8u/sys-821ge-tnhr",
+      "https://www.supermicro.com/en/products/system/gpu/10u/sys-a21ge-nbrt",
+      "https://www.supermicro.com/en/products/system/gpu/4u/sys-422ga-nbrt-lcc",
+      "https://www.supermicro.com/en/products/system/gpu/8u/sys-822gs-nb3rt",
+      "https://www.supermicro.com/en/products/system/gpu/4u/sys-421gu-tnxr",
+      "https://www.supermicro.com/en/products/system/gpu/5u/sys-521ge-tnrt",
+      "https://www.supermicro.com/en/products/system/gpu/8u/as-8125gs-tnmr2",
+      "https://www.supermicro.com/en/products/system/gpu/8u/as-8126gs-tnmr",
+      "https://www.supermicro.com/en/products/system/gpu/4u/as-4126gs-nmr-lcc",
+      "https://www.supermicro.com/en/products/system/gpu/10u/as-a126gs-tnmr",
+      "https://www.supermicro.com/en/products/system/gpu/8u/sys-822ga-ngr3",
+      "https://docs.aws.amazon.com/ec2/latest/instancetypes/ac.html",
+      "https://aws.amazon.com/ec2/instance-types/p5/",
+      "https://aws.amazon.com/ec2/instance-types/p6/",
+      "https://docs.cloud.google.com/compute/docs/accelerator-optimized-machines",
+      "https://docs.cloud.google.com/compute/docs/gpus/gpu-network-bandwidth",
+      "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/ndh100v5-series",
+      "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/nd-h200-v5-series",
+      "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/nd-gb200-v6-series",
+      "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/nd-gb300-v6-series",
+      "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/ndmi300xv5-series",
+      "https://docs.oracle.com/en-us/iaas/Content/Compute/References/computeshapes.htm",
+      "https://www.trendforce.com/news/2024/03/21/news-nvidia-ceo-jensen-huang-estimates-blackwell-chip-price-around-usd-30000-to-usd-40000/",
+      "https://intuitionlabs.ai/articles/nvidia-ai-gpu-pricing-guide",
+      "https://www.trgdatacenters.com/resource/nvidia-h200-price-guide/",
+      "https://newsletter.semianalysis.com/p/gb200-hardware-architecture-and-component"
+    ]
+  },
+  "gpus": {
+    "A100-40GB": {
+      "vendor": "NVIDIA",
+      "name": "A100 40GB (SXM4; PCIe variant noted)",
+      "form_factor": "SXM4 (HGX A100); also PCIe Gen4 dual-slot",
+      "memory_gb": 40,
+      "memory_type": "HBM2",
+      "mem_bw_tbps": 1.555,
+      "fp16_dense_tflops": 312,
+      "fp8_dense_tflops": null,
+      "fp4_dense_tflops": null,
+      "tdp_w": 400,
+      "interconnect": "NVLink 3 600 GB/s bidir (HGX via NVSwitch; PCIe variant: 2-GPU NVLink bridge 600 GB/s); PCIe Gen4 x16 64 GB/s",
+      "nvlink_gbps": 600,
+      "mig": true,
+      "status": "EOL (distributor notice: last orders 2024-04-26, final ship 2024-12-31); still in clouds (AWS p4d, Azure ND96asr_v4)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Sparse FP16 624 TFLOPS. PCIe variant: 250 W TDP. MIG up to 7 @ 5 GB. Price UNVERIFIED (aggregator street est. USD 10k-12k).",
+      "sources": [
+        "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/a100/pdf/nvidia-a100-datasheet-us-nvidia-1758950-r4-web.pdf",
+        "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/a100/pdf/A100-PCIE-Prduct-Brief.pdf",
+        "https://www.nvidia.com/en-us/data-center/a100/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html",
+        "https://onestopsystems.com/blogs/eol-notices/nvidia-hgx-a100-4-gpu-80gb-nvidia-pcie-a100-80gb-cowos-hbm2-and-nvidia-tesla-t4-passive-gpu-2560-cores"
+      ]
+    },
+    "A100-80GB": {
+      "vendor": "NVIDIA",
+      "name": "A100 80GB (SXM4; PCIe variant noted)",
+      "form_factor": "SXM4 (HGX/DGX A100); also PCIe Gen4 dual-slot",
+      "memory_gb": 80,
+      "memory_type": "HBM2e",
+      "mem_bw_tbps": 2.039,
+      "fp16_dense_tflops": 312,
+      "fp8_dense_tflops": null,
+      "fp4_dense_tflops": null,
+      "tdp_w": 400,
+      "interconnect": "NVLink 3 600 GB/s bidir (NVSwitch; PCIe variant: 2-GPU bridge 600 GB/s); PCIe Gen4 x16 64 GB/s",
+      "nvlink_gbps": 600,
+      "mig": true,
+      "status": "EOL (distributor notice); clouds: AWS p4de, Azure ND96amsr_A100_v4, GCP a2-ultragpu",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Sparse FP16 624. SXM CTS SKU up to 500 W. PCIe variant: 1.935 TB/s, 300 W. MIG 7 @ 10 GB. Price UNVERIFIED (aggregator est. USD 15k-17k).",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/a100/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html",
+        "https://intuitionlabs.ai/articles/nvidia-ai-gpu-pricing-guide"
+      ]
+    },
+    "H100-80GB": {
+      "vendor": "NVIDIA",
+      "name": "H100 80GB SXM5",
+      "form_factor": "SXM5 (HGX/DGX H100)",
+      "memory_gb": 80,
+      "memory_type": "HBM3",
+      "mem_bw_tbps": 3.35,
+      "fp16_dense_tflops": 989,
+      "fp8_dense_tflops": 1979,
+      "fp4_dense_tflops": null,
+      "tdp_w": 700,
+      "interconnect": "NVLink 4 900 GB/s bidir per GPU; 8-GPU NVSwitch domain 7.2 TB/s; PCIe Gen5 128 GB/s",
+      "nvlink_gbps": 900,
+      "mig": true,
+      "status": "end-of-sale phase (DGX H100 last purchase 2025-01-25; OEM HGX H100 SKUs obsolete; NVIDIA-wide LTB UNVERIFIED); widely available in clouds (p5, a3, ND H100 v5, OCI H100.8)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Datasheet sparse: FP16 1,979 / FP8 3,958 (dense = half). TDP up to 700 W configurable. MIG 7 @ 10 GB. Price UNVERIFIED (street est. USD 25k-40k; 8-GPU board ~216k).",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/h100/",
+        "https://www.nvidia.com/en-us/data-center/nvlink/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html",
+        "https://www.microway.com/product/nvidia-dgx-h100/",
+        "https://intuitionlabs.ai/articles/nvidia-ai-gpu-pricing-guide"
+      ]
+    },
+    "H100-PCIe-80GB": {
+      "vendor": "NVIDIA",
+      "name": "H100 80GB PCIe",
+      "form_factor": "PCIe Gen5 dual-slot FHFL",
+      "memory_gb": 80,
+      "memory_type": "HBM2e",
+      "mem_bw_tbps": 2.0,
+      "fp16_dense_tflops": 756,
+      "fp8_dense_tflops": 1513,
+      "fp4_dense_tflops": null,
+      "tdp_w": 350,
+      "interconnect": "NVLink 4 bridge (3 bridges) 600 GB/s for 2 GPUs; PCIe Gen5 x16 128 GB/s",
+      "nvlink_gbps": 600,
+      "mig": true,
+      "status": "end-of-sale phase (displaced by H100 NVL / H200 NVL; exact LTB UNVERIFIED)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Datasheet sparse FP16 1,513 / FP8 3,026. TDP 300-350 W configurable (350 W default). MIG 7 @ 10 GB. Price UNVERIFIED (tracker USD 25k-30k).",
+      "sources": [
+        "https://www.megware.com/fileadmin/user_upload/LandingPage%20NVIDIA/nvidia-h100-datasheet.pdf",
+        "https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs22/data-center/h100/PB-11133-001_v01.pdf"
+      ]
+    },
+    "H100-NVL-94GB": {
+      "vendor": "NVIDIA",
+      "name": "H100 NVL 94GB",
+      "form_factor": "PCIe Gen5 dual-slot",
+      "memory_gb": 94,
+      "memory_type": "HBM3",
+      "mem_bw_tbps": 3.9,
+      "fp16_dense_tflops": 835,
+      "fp8_dense_tflops": 1671,
+      "fp4_dense_tflops": null,
+      "tdp_w": 400,
+      "interconnect": "NVLink bridge 600 GB/s (2-way); PCIe Gen5 128 GB/s",
+      "nvlink_gbps": 600,
+      "mig": true,
+      "status": "EOL announced (reseller bulletin): last-time-buy 2025-11-01, final ship 2026-06-15, replacement H200 NVL; still in clouds (Azure NC H100 v5)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Sparse FP16 1,671 / FP8 3,341. TDP 350-400 W configurable. MIG 7 @ 12 GB. Price UNVERIFIED (aggregator est. ~USD 29k).",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/h100/",
+        "https://viperatech.com/news-details/upcoming-eol-notifications-nvidia-h100-nvl-l40-and-a2-models",
+        "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/ncadsh100v5-series"
+      ]
+    },
+    "H200-141GB": {
+      "vendor": "NVIDIA",
+      "name": "H200 141GB SXM (H200 NVL noted)",
+      "form_factor": "SXM5 (HGX H200 4-8 GPU / DGX H200); NVL = PCIe Gen5 dual-slot",
+      "memory_gb": 141,
+      "memory_type": "HBM3e",
+      "mem_bw_tbps": 4.8,
+      "fp16_dense_tflops": 989,
+      "fp8_dense_tflops": 1979,
+      "fp4_dense_tflops": null,
+      "tdp_w": 700,
+      "interconnect": "NVLink 4 900 GB/s; 8-GPU NVSwitch domain; PCIe Gen5 128 GB/s (H200 NVL: 2- or 4-way bridge 900 GB/s)",
+      "nvlink_gbps": 900,
+      "mig": true,
+      "status": "shipping (HGX/DGX H200; AWS p5e/p5en, GCP a3-ultra, Azure ND H200 v5, OCI H200.8)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Sparse FP16 1,979 / FP8 3,958. MIG 7 @ 18 GB. H200 NVL: 835/1,671 dense, up to 600 W, MIG 7 @ 16.5 GB (2024 datasheet printed 1,979 sparse / 18 GB); H200 NVL reseller/OEM list ~USD 31k-36k. SXM price UNVERIFIED (8-GPU board USD 308k-315k per reseller guide).",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/h200/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html",
+        "https://www.trgdatacenters.com/resource/nvidia-h200-price-guide/",
+        "https://gpupoet.com/gpu/learn/card/nvidia-h200-nvl"
+      ]
+    },
+    "H20-96GB": {
+      "vendor": "NVIDIA",
+      "name": "H20 (China SKU)",
+      "form_factor": "SXM (HGX 8-way)",
+      "memory_gb": 96,
+      "memory_type": "HBM3",
+      "mem_bw_tbps": 4.0,
+      "fp16_dense_tflops": 148,
+      "fp8_dense_tflops": 296,
+      "fp4_dense_tflops": null,
+      "tdp_w": 400,
+      "interconnect": "NVLink 900 GB/s (press); PCIe Gen5 x16 128 GB/s",
+      "nvlink_gbps": 900,
+      "mig": true,
+      "status": "effectively discontinued (US licence requirement Apr 2025, production halt reported Aug 2025); successor B30A pending US approval; China-only",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "No NVIDIA datasheet: memory/bandwidth/TFLOPS/TDP from press (Tom's Hardware) - treat as UNVERIFIED; MIG 7 confirmed in NVIDIA MIG guide. Price UNVERIFIED (press est. USD 12k-14k).",
+      "sources": [
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html",
+        "https://www.tomshardware.com/pc-components/gpus/new-nvidia-ai-gpus-designed-to-get-around-us-export-bans-come-to-china-h20-l20-and-l2-to-fill-void-left-by-restricted-models",
+        "https://www.tomshardware.com/pc-components/gpus/the-tale-of-nvidias-hgx-h20-how-an-ai-gpu-became-a-political-lightning-rod"
+      ]
+    },
+    "L4-24GB": {
+      "vendor": "NVIDIA",
+      "name": "L4",
+      "form_factor": "PCIe Gen4 x16 single-slot low-profile",
+      "memory_gb": 24,
+      "memory_type": "GDDR6",
+      "mem_bw_tbps": 0.3,
+      "fp16_dense_tflops": 121,
+      "fp8_dense_tflops": 242,
+      "fp4_dense_tflops": null,
+      "tdp_w": 72,
+      "interconnect": "PCIe Gen4 x16 64 GB/s; no NVLink",
+      "nvlink_gbps": null,
+      "mig": false,
+      "status": "shipping (AWS g6, GCP g2)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Page shows sparse 242 FP16 / 485 FP8 ('one-half lower without sparsity'). Not in MIG list. Price UNVERIFIED as list (tracker ~USD 2k-3.2k).",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/l4/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html",
+        "https://gpupoet.com/gpu/learn/card/nvidia-l4"
+      ]
+    },
+    "L40S-48GB": {
+      "vendor": "NVIDIA",
+      "name": "L40S",
+      "form_factor": "PCIe Gen4 x16 dual-slot",
+      "memory_gb": 48,
+      "memory_type": "GDDR6 ECC",
+      "mem_bw_tbps": 0.864,
+      "fp16_dense_tflops": 362,
+      "fp8_dense_tflops": 733,
+      "fp4_dense_tflops": null,
+      "tdp_w": 350,
+      "interconnect": "PCIe Gen4 x16 64 GB/s bidir; NVLink: No",
+      "nvlink_gbps": null,
+      "mig": false,
+      "status": "shipping (AWS g6e, OCI BM.GPU.L40S.4, OEM PCIe servers)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Sparse FP16 733 / FP8 1,466. MIG: No. Price UNVERIFIED as list (reseller ~USD 7.6k, market ~9.5k).",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/l40s/",
+        "https://www.asacomputers.com/nvidia-l40s-48gb-graphics-card.html"
+      ]
+    },
+    "RTX-PRO-6000-96GB": {
+      "vendor": "NVIDIA",
+      "name": "RTX PRO 6000 Blackwell Server Edition",
+      "form_factor": "PCIe Gen5 x16 dual-slot FHFL air (or single-slot liquid)",
+      "memory_gb": 96,
+      "memory_type": "GDDR7 ECC",
+      "mem_bw_tbps": 1.597,
+      "fp16_dense_tflops": 500,
+      "fp8_dense_tflops": 1000,
+      "fp4_dense_tflops": 2000,
+      "tdp_w": 600,
+      "interconnect": "PCIe Gen5 x16 128 GB/s P2P; no NVLink",
+      "nvlink_gbps": null,
+      "mig": true,
+      "status": "shipping (AWS g7e, GCP g4, Azure NC RTXPRO6000 v6, OCI BM.GPU.RTXPRO.8, OEM PCIe servers)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Server page prints FP16 1 PFLOPS / FP8 2 PFLOPS / FP4 4 PFLOPS with no footnote; dense values here are half (inferred from workstation datasheet 'with sparsity'). TDP up to 600 W configurable. MIG up to 4. Price indicative ~USD 13.8k-15k (CDW list 13,824.99 snippet; Newegg 14,999); UNVERIFIED as vendor list.",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html",
+        "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/workstation-datasheet-blackwell-rtx-pro6000-x-nvidia-us-3519208-web.pdf",
+        "https://www.cdw.com/product/nvidia-rtx-pro-6000-blackwell-server-edition-graphics-card-rtx-pro-60/8426124",
+        "https://www.tomshardware.com/pc-components/gpus/nvidia-raises-rtx-pro-6000-blackwell-gpu-pricing-to-usd13-250-55-percent-increase-over-msrp-in-a-years-time"
+      ]
+    },
+    "B200-180GB": {
+      "vendor": "NVIDIA",
+      "name": "B200 (HGX B200 per GPU)",
+      "form_factor": "SXM6 (HGX 8-GPU baseboard)",
+      "memory_gb": 180,
+      "memory_type": "HBM3e",
+      "mem_bw_tbps": 8.0,
+      "fp16_dense_tflops": 2250,
+      "fp8_dense_tflops": 4500,
+      "fp4_dense_tflops": 9000,
+      "tdp_w": 1000,
+      "interconnect": "NVLink 5 1.8 TB/s bidir per GPU; 8-GPU NVSwitch domain 14.4 TB/s; PCIe Gen5 128 GB/s",
+      "nvlink_gbps": 1800,
+      "mig": true,
+      "status": "shipping ('HGX B300 and HGX B200 shipping now'; AWS p6-b200, GCP a4, OCI B200.8; DGX B200)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "HGX B200 board: FP16 36 PFLOPS sparse, FP8 72 sparse, FP4 144 sparse / 72 dense per 8 GPUs. MIG 7 @ 23 GB. TGP configurable up to 1,000 W. Price UNVERIFIED (CEO estimate USD 30k-40k, Mar 2024; aggregator 30k-50k).",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/hgx/",
+        "https://www.nvidia.com/en-us/data-center/dgx-b200/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html",
+        "https://www.primeline-solutions.com/media/categories/server/nach-gpu/nvidia-hgx-h200/nvidia-blackwell-b200-datasheet.pdf",
+        "https://lenovopress.lenovo.com/lp2226.pdf",
+        "https://www.trendforce.com/news/2024/03/21/news-nvidia-ceo-jensen-huang-estimates-blackwell-chip-price-around-usd-30000-to-usd-40000/"
+      ]
+    },
+    "B300-288GB": {
+      "vendor": "NVIDIA",
+      "name": "B300 / Blackwell Ultra (HGX B300 per GPU)",
+      "form_factor": "SXM (HGX 8-GPU)",
+      "memory_gb": 288,
+      "memory_type": "HBM3e",
+      "mem_bw_tbps": 8.0,
+      "fp16_dense_tflops": 2250,
+      "fp8_dense_tflops": 4500,
+      "fp4_dense_tflops": 13500,
+      "tdp_w": 1200,
+      "interconnect": "NVLink 5 1.8 TB/s; 8-GPU NVSwitch 14.4 TB/s; PCIe Gen6 x16 256 GB/s; 8x ConnectX-8 800 Gb/s integrated on HGX board",
+      "nvlink_gbps": 1800,
+      "mig": true,
+      "status": "shipping (HGX page; AWS p6-b300 GA 2025-11-18; OCI B300.8; DGX B300; GB300 NVL72 'Available Now')",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "MEMORY CAVEAT: 288 GB physical per OEMs/DGX user guide, but NVIDIA HGX/DGX B300 pages print 2.1 TB per 8 GPUs (~262 GB/GPU); OCI lists 263 GB, AWS 268 GiB per GPU - report recommends sizing with ~262 GB usable until clarified. FP4 dense: HGX B300 board 13,500 (18,000 sparse) vs Blackwell Ultra chip 15,000 (20,000 sparse) per NVIDIA blog. TDP: HGX boards 1,100-1,200 W (Dell/Lenovo); chip up to 1,400 W (GB300 config). MIG: yes per NVIDIA blog, not yet in MIG docs table. Price UNVERIFIED (aggregator 37.5k-43.75k).",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/hgx/",
+        "https://www.nvidia.com/en-us/data-center/dgx-b300/",
+        "https://docs.nvidia.com/dgx/dgxb300-user-guide/dgxb300-user-guide.pdf",
+        "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/",
+        "https://docs.oracle.com/en-us/iaas/Content/Compute/References/computeshapes.htm",
+        "https://docs.aws.amazon.com/ec2/latest/instancetypes/ac.html",
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9780",
+        "https://lenovopress.lenovo.com/lp2264-thinksystem-sr680a-v4-server"
+      ]
+    },
+    "GB200": {
+      "vendor": "NVIDIA",
+      "name": "GB200 (per Blackwell GPU in GB200 NVL72)",
+      "form_factor": "Grace-Blackwell superchip (1 Grace + 2 B200); 72-GPU liquid-cooled rack",
+      "memory_gb": 186,
+      "memory_type": "HBM3e",
+      "mem_bw_tbps": 8.0,
+      "fp16_dense_tflops": 2500,
+      "fp8_dense_tflops": 5000,
+      "fp4_dense_tflops": 10000,
+      "tdp_w": 1200,
+      "interconnect": "NVLink 5 1.8 TB/s per GPU; 72-GPU NVSwitch domain 130 TB/s; NVLink-C2C to Grace; PCIe Gen5 128 GB/s",
+      "nvlink_gbps": 1800,
+      "mig": true,
+      "status": "shipping (AWS p6e-gb200, GCP a4x, Azure ND GB200 v6, OCI GB200.4)",
+      "typical_gpus_per_node": 72,
+      "gpus_per_node_default": 72,
+      "list_price_usd": null,
+      "notes": "Per-GPU = rack/72. RACK (GB200 NVL72): 72 GPUs + 36 Grace (2,592 Neoverse V2 cores); 13.4 TB HBM3e @ 576 TB/s; 17 TB LPDDR5X @ 14 TB/s; FP4 1,440 sparse / 720 dense PFLOPS; FP8 720 sparse (360 dense); FP16 360 sparse (180 dense); NVLink 130 TB/s; 4 GPUs per compute tray / cloud VM, 18 trays per rack; rack power ~123.6 kW (SemiAnalysis, secondary - NVIDIA publishes none). TDP 'configurable up to 1,200 W' per Blackwell datasheet. MIG 7. Price UNVERIFIED (analyst ~USD 3M/rack; press 2.8M-3.4M).",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/gb200-nvl72/",
+        "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-gpus.html",
+        "https://www.primeline-solutions.com/media/categories/server/nach-gpu/nvidia-hgx-h200/nvidia-blackwell-b200-datasheet.pdf",
+        "https://newsletter.semianalysis.com/p/gb200-hardware-architecture-and-component",
+        "https://www.tomshardware.com/tech-industry/artificial-intelligence/price-of-nvidias-vera-rubin-nvl72-racks-skyrockets-to-as-much-as-usd8-8-million-apiece-but-server-makers-margins-will-be-tight-nvidia-is-moving-closer-to-shipping-entire-full-scale-systems"
+      ]
+    },
+    "GB300": {
+      "vendor": "NVIDIA",
+      "name": "GB300 (per Blackwell Ultra GPU in GB300 NVL72)",
+      "form_factor": "Grace + Blackwell Ultra superchip; 72-GPU rack",
+      "memory_gb": 288,
+      "memory_type": "HBM3e",
+      "mem_bw_tbps": 8.0,
+      "fp16_dense_tflops": 2500,
+      "fp8_dense_tflops": 5000,
+      "fp4_dense_tflops": 15000,
+      "tdp_w": 1400,
+      "interconnect": "NVLink 5 1.8 TB/s (18 links); 72-GPU domain 130 TB/s; PCIe Gen6; ConnectX-8 800 Gb/s per GPU",
+      "nvlink_gbps": 1800,
+      "mig": true,
+      "status": "shipping ('Available Now'; Azure ND GB300 v6 GA; AWS P6e-GB300 GA 2025-12; GCP a4x-max; OCI GB300.4)",
+      "typical_gpus_per_node": 72,
+      "gpus_per_node_default": 72,
+      "list_price_usd": null,
+      "notes": "Per-GPU = rack/72. RACK (GB300 NVL72): 72 Blackwell Ultra + 36 Grace; 20.7 TB HBM3e ('20 TB') @ up to 576 TB/s; 17 TB LPDDR5X; 37 TB fast memory; FP4 1,440 sparse / 1,080 dense PFLOPS; FP8 720 sparse; FP16 360 sparse; NVLink 130 TB/s; scale-out 72 x 800 Gb/s; rack up to 142 kW (NVIDIA enterprise RA). MIG yes per NVIDIA blog (not in MIG docs table). Price UNVERIFIED (press ~USD 6M-6.5M/rack).",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/gb300-nvl72/",
+        "https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/",
+        "https://docs.nvidia.com/enterprise-reference-architectures/nvl72-ai-factory/latest/components.html",
+        "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/nd-gb300-v6-series"
+      ]
+    },
+    "MI300X-192GB": {
+      "vendor": "AMD",
+      "name": "Instinct MI300X",
+      "form_factor": "OAM (UBB 8-way), PCIe 5.0 x16 host; CDNA3 304 CUs",
+      "memory_gb": 192,
+      "memory_type": "HBM3",
+      "mem_bw_tbps": 5.3,
+      "fp16_dense_tflops": 1307.4,
+      "fp8_dense_tflops": 2614.9,
+      "fp4_dense_tflops": null,
+      "tdp_w": 750,
+      "interconnect": "Infinity Fabric: 7 scale-up links x 128 GB/s = 896 GB/s per GPU (fully connected 8-GPU mesh) + PCIe Gen5 x16 128 GB/s host",
+      "nvlink_gbps": null,
+      "mig": true,
+      "status": "shipping (Azure ND MI300X v5, OCI MI300X.8, Dell XE9680, Lenovo SR685a V3, Supermicro AS-8125GS-TNMR2); no EOL notice found",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Sparse: FP16 2,614.9 / FP8 5,229.8. No FP6/FP4 on CDNA3. Partitioning: SR-IOV up to 8; SPX/DPX/CPX compute modes, NPS1/2/4 memory modes (mig=true denotes partitioning support, not NVIDIA MIG). Price UNVERIFIED (press est. USD 10k-15k, Citi 2024).",
+      "sources": [
+        "https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html",
+        "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf",
+        "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-platform-data-sheet.pdf",
+        "https://instinct.docs.amd.com/projects/amdgpu-docs/en/latest/gpu-partitioning/mi300x/overview.html"
+      ]
+    },
+    "MI325X-256GB": {
+      "vendor": "AMD",
+      "name": "Instinct MI325X",
+      "form_factor": "OAM (UBB 8-way); CDNA3 304 CUs",
+      "memory_gb": 256,
+      "memory_type": "HBM3E",
+      "mem_bw_tbps": 6.0,
+      "fp16_dense_tflops": 1307.4,
+      "fp8_dense_tflops": 2614.9,
+      "fp4_dense_tflops": null,
+      "tdp_w": 1000,
+      "interconnect": "Infinity Fabric 7 x 128 GB/s = 896 GB/s per GPU + PCIe Gen5 x16",
+      "nvlink_gbps": null,
+      "mig": true,
+      "status": "shipping (Supermicro AS-8126GS-TNMR, AS-4126GS-NMR-LCC)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Sparse FP16 2,614.9 / FP8 5,229.8. SR-IOV up to 8 partitions. Price UNVERIFIED.",
+      "sources": [
+        "https://www.amd.com/en/products/accelerators/instinct/mi300/mi325x.html",
+        "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/product-briefs/instinct-mi325x-datasheet.pdf"
+      ]
+    },
+    "MI350X-288GB": {
+      "vendor": "AMD",
+      "name": "Instinct MI350X (air-cooled)",
+      "form_factor": "OAM (UBB 8-way), passive; CDNA4 256 CUs",
+      "memory_gb": 288,
+      "memory_type": "HBM3E",
+      "mem_bw_tbps": 8.0,
+      "fp16_dense_tflops": 2300,
+      "fp8_dense_tflops": 4600,
+      "fp4_dense_tflops": 9200,
+      "tdp_w": 1000,
+      "interconnect": "Infinity Fabric 7 links x 153.6 GB/s (~1,075 GB/s per GPU) + 1 scale-out/host link 128 GB/s; 8-GPU platform P2P aggregate 1,194.8 GB/s",
+      "nvlink_gbps": null,
+      "mig": true,
+      "status": "shipping (launched 2025-06-12; Supermicro AS-8126GS-TNMR)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Sparse FP16 4,600 / FP8 9,200. fp4_dense_tflops = MXFP4 9,200 (MXFP6 also 9,200). SR-IOV up to 8 partitions (8 x 36 GB); memory partitions 1 or 4. Price UNVERIFIED.",
+      "sources": [
+        "https://www.amd.com/en/products/accelerators/instinct/mi350/mi350x.html",
+        "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/product-briefs/amd-instinct-mi350x-gpu-brochure.pdf",
+        "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/product-briefs/amd-instinct-mi350x-platform-brochure.pdf"
+      ]
+    },
+    "MI355X-288GB": {
+      "vendor": "AMD",
+      "name": "Instinct MI355X (liquid-cooled)",
+      "form_factor": "OAM (UBB 8-way); CDNA4 256 CUs @ 2.4 GHz",
+      "memory_gb": 288,
+      "memory_type": "HBM3E",
+      "mem_bw_tbps": 8.0,
+      "fp16_dense_tflops": 2500,
+      "fp8_dense_tflops": 5000,
+      "fp4_dense_tflops": 10100,
+      "tdp_w": 1400,
+      "interconnect": "Infinity Fabric 7 x 153.6 GB/s + 1 x 128 GB/s; platform P2P aggregate 1,194.8 GB/s; 2.3 TB HBM per 8-GPU platform",
+      "nvlink_gbps": null,
+      "mig": true,
+      "status": "shipping (OCI BM.GPU.MI355X.8; HPE XD685; Dell XE9785L; Supermicro AS-4126GS-NMR-LCC / AS-A126GS-TNMR)",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": null,
+      "notes": "Sparse FP16 5,000 / FP8 10,100. fp4_dense_tflops = MXFP4 10,100 (MXFP6 10,100). SR-IOV yes. Price UNVERIFIED (aggregator ~25k not authoritative).",
+      "sources": [
+        "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html",
+        "https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x/platform.html"
+      ]
+    },
+    "Gaudi3-128GB": {
+      "vendor": "Intel",
+      "name": "Gaudi 3 HL-325L (OAM; HL-338 PCIe variant noted)",
+      "form_factor": "OCP OAM 2.0; 8 MME + 64 TPC; PCIe Gen5 x16 host",
+      "memory_gb": 128,
+      "memory_type": "HBM2e",
+      "mem_bw_tbps": 3.7,
+      "fp16_dense_tflops": 1678,
+      "fp8_dense_tflops": 1678,
+      "fp4_dense_tflops": null,
+      "tdp_w": 900,
+      "interconnect": "24 x 200 GbE RoCE v2 on-chip (9.6 Tb/s bidir): on HLB-325 baseboard 21 ports/card for all-to-all scale-up, 3 ports/card to 6 x OSFP800 scale-out (4.8 Tb/s per node); PCIe Gen5 x16 host",
+      "nvlink_gbps": null,
+      "mig": false,
+      "status": "shipping (since late 2024; Dell XE9680 Gaudi 3, Supermicro SYS-822GA-NGR3); Intel roadmap: Falcon Shores cancelled Jan 2025, Crescent Island sampling 2H 2026, Jaguar Shores 2027",
+      "typical_gpus_per_node": 8,
+      "gpus_per_node_default": 8,
+      "list_price_usd": 15625,
+      "notes": "BF16/FP8 MME peak: 1,678 TFLOPS (whitepaper table) vs 1,835 (launch press) - no structured-sparsity figure; plus 96 MB SRAM. No SR-IOV/MIG (PCI passthrough only). INT4 weight-only support UNVERIFIED. HL-338 PCIe: 600 W, 4-card bridge '900 GB/s', scale-out via host NIC. list_price_usd = Intel-published USD 125,000 per 8-card + UBB kit / 8.",
+      "sources": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/817487",
+        "https://cdrdv2.intel.com/v1/dl/getContent/817486",
+        "https://cdrdv2.intel.com/v1/dl/getContent/817488",
+        "https://newsroom.intel.com/artificial-intelligence/intel-gaudi-enables-lower-cost-choice-for-genai-2",
+        "https://docs.habana.ai/en/latest/Virtualization/Configuring_VMs_on_Gaudi.html",
+        "https://www.tomshardware.com/tech-industry/semiconductors/intel-chip-roadmap-2026-2028"
+      ]
+    }
+  },
+  "nodes": {
+    "DGX-H100": {
+      "gpu_key": "H100-80GB",
+      "gpus": 8,
+      "host_cpu": "2x Intel Xeon Platinum 8480C, 56 cores each (112 cores)",
+      "host_ram_gb": 2000,
+      "local_nvme_tb": 34.56,
+      "nics": "8x ConnectX-7 single-port 400 Gb/s IB/Eth (1 per GPU) + 2x dual-port ConnectX-7 Ethernet; 10 GbE mgmt",
+      "it_power_w": 10200,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "p5.48xlarge",
+          "gpus": 8
+        },
+        {
+          "provider": "GCP",
+          "instance": "a3-highgpu-8g / a3-megagpu-8g",
+          "gpus": 8
+        },
+        {
+          "provider": "Azure",
+          "instance": "Standard_ND96isr_H100_v5",
+          "gpus": 8
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.H100.8",
+          "gpus": 8
+        }
+      ],
+      "notes": "640 GB GPU memory; 4x NVSwitch 900 GB/s GPU-to-GPU; NVMe = 8x 3.84 TB U.2 RAID-0 cache + 2x 1.92 TB M.2 OS (RAID-1); 6x 3.3 kW PSU; 8U; DGX H100 end-of-sale 2025-01-25 (reseller).",
+      "sources": [
+        "https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html",
+        "https://lambda.ai/hubfs/4.%20Resources/Datasheets/NVIDIA%20DGX/2024-04-nvidia-dgx-h100-datasheet-nvidia-us-web.pdf",
+        "https://www.microway.com/product/nvidia-dgx-h100/"
+      ]
+    },
+    "DGX-H200": {
+      "gpu_key": "H200-141GB",
+      "gpus": 8,
+      "host_cpu": "2x Intel Xeon Platinum 8480C (112 cores)",
+      "host_ram_gb": 2000,
+      "local_nvme_tb": 34.56,
+      "nics": "4x OSFP serving 8x single-port ConnectX-7 400 Gb/s; 2x dual-port CX-7; 10 GbE mgmt",
+      "it_power_w": 10200,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "p5e.48xlarge / p5en.48xlarge",
+          "gpus": 8
+        },
+        {
+          "provider": "GCP",
+          "instance": "a3-ultragpu-8g",
+          "gpus": 8
+        },
+        {
+          "provider": "Azure",
+          "instance": "Standard_ND96isr_H200_v5",
+          "gpus": 8
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.H200.8",
+          "gpus": 8
+        }
+      ],
+      "notes": "1,128 GB GPU memory; 4x NVSwitch; OS 2x 1.92 TB M.2 + 8x 3.84 TB U.2; 10.2 kW max standard, CTS up to 14.3 kW; 8U.",
+      "sources": [
+        "https://resources.nvidia.com/en-us-dgx-systems/dgx-h200-datasheet",
+        "https://www.megware.com/fileadmin/user_upload/LandingPage%20NVIDIA/NVIDIA_DGX_H200_Datasheet.pdf"
+      ]
+    },
+    "DGX-B200": {
+      "gpu_key": "B200-180GB",
+      "gpus": 8,
+      "host_cpu": "2x Intel Xeon Platinum 8570, 112 cores total",
+      "host_ram_gb": 2000,
+      "local_nvme_tb": 34.56,
+      "nics": "4x OSFP serving 8x single-port ConnectX-7 400 Gb/s; 2x dual-port BlueField-3 400 Gb/s; 100 GbE + 10 GbE",
+      "it_power_w": 14300,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "p6-b200.48xlarge",
+          "gpus": 8
+        },
+        {
+          "provider": "GCP",
+          "instance": "a4-highgpu-8g",
+          "gpus": 8
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.B200.8",
+          "gpus": 8
+        }
+      ],
+      "notes": "1,440 GB HBM3e, 64 TB/s; 2x NVSwitch 14.4 TB/s; RAM 2 TB configurable to 4 TB; OS 2x 1.9 TB M.2 + 8x 3.84 TB U.2; ~14.3 kW max; 10U.",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/dgx-b200/",
+        "https://docs.nvidia.com/dgx/dgxb200-user-guide/dgxb200-user-guide.pdf"
+      ]
+    },
+    "DGX-B300": {
+      "gpu_key": "B300-288GB",
+      "gpus": 8,
+      "host_cpu": "2x Intel Xeon 6776P (64 cores each, 128 cores)",
+      "host_ram_gb": 2000,
+      "local_nvme_tb": 34.56,
+      "nics": "8x OSFP serving 8x single-port ConnectX-8 up to 800 Gb/s (1 per GPU); 2x dual-port BlueField-3 400 Gb/s",
+      "it_power_w": 14500,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "p6-b300.48xlarge",
+          "gpus": 8
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.B300.8",
+          "gpus": 8
+        }
+      ],
+      "notes": "GPU memory 2.1 TB (nvidia.com) vs 8x 288 = 2.3 TB (user guide) - sources disagree; RAM 2 TB up to 4 TB; OS 2x 1.9 TB M.2 + 8x 3.84 TB E1.S; ~14 kW (page) / 14.5 kW (user guide); 10U; PCIe Gen6 to ConnectX-8.",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/dgx-b300/",
+        "https://docs.nvidia.com/dgx/dgxb300-user-guide/dgxb300-user-guide.pdf",
+        "https://www.intel.com/content/www/us/en/products/sku/243691/intel-xeon-6776p-processor-336m-cache-2-30-ghz/specifications.html"
+      ]
+    },
+    "HGX-H100-8GPU-OEM": {
+      "gpu_key": "H100-80GB",
+      "gpus": 8,
+      "host_cpu": "2x Intel Xeon 4th/5th Gen up to 64 cores (Dell XE9680, HPE XD670, Lenovo SR680a V3, Supermicro SYS-821GE-TNHR) or 2x AMD EPYC 9004/9005 up to 128 cores (Lenovo SR685a V3)",
+      "host_ram_gb": 4000,
+      "local_nvme_tb": 122.88,
+      "nics": "8x PCIe Gen5 x16 GPU-direct slots (1:1 GPU:NIC) for ConnectX-7 400 Gb/s or BlueField-3 + 2-4 extra x16; 1x OCP 3.0",
+      "it_power_w": null,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "p5.48xlarge",
+          "gpus": 8
+        },
+        {
+          "provider": "GCP",
+          "instance": "a3-highgpu-8g / a3-megagpu-8g",
+          "gpus": 8
+        },
+        {
+          "provider": "Azure",
+          "instance": "Standard_ND96isr_H100_v5",
+          "gpus": 8
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.H100.8",
+          "gpus": 8
+        }
+      ],
+      "notes": "640 GB GPU memory. RAM: 32 DIMM 4 TB (Xeon) / 24 DIMM 3 TB (EPYC); NVMe 8-16 bays (up to 122.88-245.76 TB); PSUs 6-8x 2.6-3.0 kW; max system power UNVERIFIED (not published by Dell/Lenovo/Supermicro). HPE XD670 HGX H100 SKU obsolete; Lenovo SR680a V3 H100/H200 withdrawn. 6U (XE9680), 5U (XD670), 8U (SR680a/821GE).",
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9680",
+        "https://www.hpe.com/us/en/collaterals/collateral.a50004292enw.html",
+        "https://lenovopress.lenovo.com/lp1909-thinksystem-sr680a-v3-server",
+        "https://lenovopress.lenovo.com/lp1910-thinksystem-sr685a-v3-server",
+        "https://www.supermicro.com/en/products/system/gpu/8u/sys-821ge-tnhr"
+      ]
+    },
+    "HGX-H200-8GPU-OEM": {
+      "gpu_key": "H200-141GB",
+      "gpus": 8,
+      "host_cpu": "2x Intel Xeon 5th Gen up to 64 cores (Dell XE9680/XE9680L, HPE XD670, Lenovo SR780a V3, Supermicro SYS-821GE-TNHR / SYS-421GE-TNHR2-LCC) or 2x AMD EPYC 9005 up to 96 cores (HPE XD685)",
+      "host_ram_gb": 4000,
+      "local_nvme_tb": 122.88,
+      "nics": "8x PCIe Gen5 x16 GPU-attached (ConnectX-7 400 Gb/s / BlueField-3) + 2-4 FHHL; OCP 3.0",
+      "it_power_w": null,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "p5e.48xlarge / p5en.48xlarge",
+          "gpus": 8
+        },
+        {
+          "provider": "GCP",
+          "instance": "a3-ultragpu-8g",
+          "gpus": 8
+        },
+        {
+          "provider": "Azure",
+          "instance": "Standard_ND96isr_H200_v5",
+          "gpus": 8
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.H200.8",
+          "gpus": 8
+        }
+      ],
+      "notes": "1,128 GB GPU memory; RAM 3-4 TB; PSUs 6x 2.8-3.6 kW (XD670 H200 3.6 kW); max system power UNVERIFIED. Air (6U/5U/8U) or DLC (4U XE9680L, 5U SR780a V3, 4U SYS-421GE-TNHR2-LCC).",
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9680l",
+        "https://www.hpe.com/us/en/collaterals/collateral.a00073553enw.html",
+        "https://lenovopress.lenovo.com/lp1980-thinksystem-sr780a-v3-server",
+        "https://www.supermicro.com/en/products/system/gpu/4u/sys-421ge-tnhr2-lcc"
+      ]
+    },
+    "HGX-B200-8GPU-OEM": {
+      "gpu_key": "B200-180GB",
+      "gpus": 8,
+      "host_cpu": "2x Intel Xeon 5th Gen up to 64 c (Dell XE9680L, Lenovo SR680a V3 B200 / SR780a V3, Supermicro SYS-A21GE-NBRT) / Xeon 6700P 86 c (SYS-822GS-NBRT) / Xeon 6900P 128 c (SYS-422GA-NBRT-LCC) / AMD EPYC 9005 192 c (Dell XE9685L, HPE XD685)",
+      "host_ram_gb": 4000,
+      "local_nvme_tb": 122.88,
+      "nics": "8x PCIe Gen5 x16 GPU-direct 1:1 (ConnectX-7 400 Gb/s / BlueField-3) + 2-4 FHHL",
+      "it_power_w": null,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "p6-b200.48xlarge",
+          "gpus": 8
+        },
+        {
+          "provider": "GCP",
+          "instance": "a4-highgpu-8g",
+          "gpus": 8
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.B200.8",
+          "gpus": 8
+        }
+      ],
+      "notes": "1,440 GB HBM3e; B200 board 1,000 W per GPU; RAM 3-6 TB (EPYC 24 DIMM 3 TB; Xeon 6900P 6 TB; Xeon 32 DIMM 4 TB, 8 TB 2DPC); PSUs 6x 3.0-6.6 kW or 4x 6.6 kW liquid; max system power UNVERIFIED; HPE XD685 prints 'B200 192GB' (conflicts with NVIDIA 180 GB).",
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9680l",
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9685l",
+        "https://lenovopress.lenovo.com/lp2247-thinksystem-sr680a-v3-with-b200",
+        "https://www.supermicro.com/en/products/system/gpu/10u/sys-a21ge-nbrt",
+        "https://www.supermicro.com/en/products/system/gpu/4u/sys-422ga-nbrt-lcc",
+        "https://www.hpe.com/us/en/collaterals/collateral.a00073553enw.html"
+      ]
+    },
+    "HGX-B300-8GPU-OEM": {
+      "gpu_key": "B300-288GB",
+      "gpus": 8,
+      "host_cpu": "2x Intel Xeon 6776P/6767P 64 c (HPE XD690) / Xeon 6700P up to 86 c (Lenovo SR680a V4, Supermicro SYS-822GS-NB3RT, Dell XE9780) / AMD EPYC 9005 up to 192 c (Supermicro AS-8126GS-NB3RT, Dell XE9785L, HPE XD685)",
+      "host_ram_gb": 4000,
+      "local_nvme_tb": 61.44,
+      "nics": "8x ConnectX-8 800 Gb/s integrated on HGX B300 board (OSFP) + 2-4 N/S PCIe Gen5 x16 slots (BlueField-3 / CX-7)",
+      "it_power_w": 16400,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "p6-b300.48xlarge",
+          "gpus": 8
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.B300.8",
+          "gpus": 8
+        }
+      ],
+      "notes": "2,304 GB (8x 288) per OEM pages vs NVIDIA 2.1 TB; B300 board 1,100-1,200 W per GPU; it_power_w = HPE XD690 '14.3 kW continuous / 16.4 kW peak' (only OEM-published figure); RAM 2-6 TB; NVMe 8x E1.S (XD690 61.44 TB) or 16x E3.S (XE9780); PSUs 12x 3.2 kW (XD690/XE9780), 8x 3.2 kW (SR680a V4), 6x 6.6 kW (Supermicro); 8U-10U air or 4U/3OU liquid.",
+      "sources": [
+        "https://www.hpe.com/us/en/collaterals/collateral.a50009220enw.html",
+        "https://lenovopress.lenovo.com/lp2264-thinksystem-sr680a-v4-server",
+        "https://www.supermicro.com/en/products/system/gpu/8u/sys-822gs-nb3rt",
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9780",
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9785l"
+      ]
+    },
+    "HGX-H100-4GPU-OEM": {
+      "gpu_key": "H100-80GB",
+      "gpus": 4,
+      "host_cpu": "2x Intel Xeon 4th/5th Gen up to 56/64 c (Dell XE8640, Supermicro SYS-421GU-TNXR) or 2x AMD EPYC 9004/9005 (Lenovo SR675 V3)",
+      "host_ram_gb": 4000,
+      "local_nvme_tb": 122.88,
+      "nics": "4-8x PCIe Gen5 x16 (XE8640: 4; SYS-421GU: 8 LP); Lenovo SR675 V3 SXM: 2x 400/800G OSFP",
+      "it_power_w": null,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "(none with 4x H100 SXM; use p5 8-GPU)",
+          "gpus": 8
+        }
+      ],
+      "notes": "320 GB (H100) / 564 GB (H200 4-GPU option on SR675 V3 / SYS-421GU); NVLink direct, no NVSwitch; 3U-4U; RAM 3-8 TB; PSUs 4x 2.8-3.0 kW; max power UNVERIFIED.",
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe8640",
+        "https://www.supermicro.com/en/products/system/gpu/4u/sys-421gu-tnxr",
+        "https://lenovopress.lenovo.com/lp1611-thinksystem-sr675-v3-server",
+        "https://pubs.lenovo.com/sr675-v3/server_specifications_technical"
+      ]
+    },
+    "PCIe-8GPU-OEM": {
+      "gpu_key": "RTX-PRO-6000-96GB",
+      "gpus": 8,
+      "host_cpu": "2x AMD EPYC 9005 up to 192 c (Dell XE7745) / 2x Intel Xeon 6 up to 144 c (HPE DL380a Gen12) / 2x Xeon up to 64 c (Supermicro SYS-521GE-TNRT) / EPYC 9004/9005 (Lenovo SR675 V3 8-DW)",
+      "host_ram_gb": 3000,
+      "local_nvme_tb": 122.88,
+      "nics": "8x PCIe Gen5 x16 + OCP (XE7745); 6x PCIe 5.0 x16 + 2 OCP (DL380a); 13x PCIe 5.0 x16 (SYS-521GE); CX-7 400G / CX-8 800G / BF-3 options",
+      "it_power_w": null,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "g7e.48xlarge (RTX PRO 6000) / g6e.48xlarge (L40S) / g6.48xlarge (L4)",
+          "gpus": 8
+        },
+        {
+          "provider": "GCP",
+          "instance": "g4-standard-384 (RTX PRO 6000) / g2-standard-96 (L4)",
+          "gpus": 8
+        },
+        {
+          "provider": "Azure",
+          "instance": "NC288ds_xl_RTXPRO6000BSE_v6 (2x) / NC40ads_H100_v5 (1x H100 NVL)",
+          "gpus": 2
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.RTXPRO.8 / BM.GPU.L40S.4",
+          "gpus": 8
+        }
+      ],
+      "notes": "GPU options: 8x RTX PRO 6000 96 GB (768 GB), 8x H200 NVL (1,128 GB; DL380a up to 10 = 1,410 GB), 8x H100 NVL, 8x L40S (384 GB), 16x L4 (XE7745); GPUs up to 600 W DW; P2P over PCIe (NVLink bridges only for H100/H200 NVL); RAM 3 TB (XE7745) / 8 TB (DL380a, SYS-521GE 2DPC); PSUs up to 8x 3.2 kW; max power UNVERIFIED; 4U-5U.",
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+        "https://www.hpe.com/us/en/collaterals/collateral.a00047453enw.html",
+        "https://www.supermicro.com/en/products/system/gpu/5u/sys-521ge-tnrt",
+        "https://lenovopress.lenovo.com/lp1611-thinksystem-sr675-v3-server"
+      ]
+    },
+    "MI300X-8OAM": {
+      "gpu_key": "MI300X-192GB",
+      "gpus": 8,
+      "host_cpu": "2x AMD EPYC 9004/9005 (Supermicro AS-8125GS-TNMR2 up to 160 c; Lenovo SR685a V3 up to 128 c) or 2x Intel Xeon 4th/5th Gen up to 56/64 c (Dell XE9680)",
+      "host_ram_gb": 6000,
+      "local_nvme_tb": 122.88,
+      "nics": "8x PCIe Gen5 x16 GPU-direct (ConnectX-7 400 Gb/s / BlueField-3; Lenovo: 8x NDR 400G IB supported) + 2 FHFL/rear; Infinity Fabric full mesh 7x128 GB/s = 896 GB/s per GPU",
+      "it_power_w": null,
+      "cloud_equivalents": [
+        {
+          "provider": "Azure",
+          "instance": "Standard_ND96isr_MI300X_v5",
+          "gpus": 8
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.MI300X.8",
+          "gpus": 8
+        }
+      ],
+      "notes": "1,536 GB HBM3; RAM 6 TB (Supermicro 24 DIMM), 4 TB (Dell), 3 TB (Lenovo); NVMe 8-16 bays; PSUs 6x 3 kW (3+3) / 8x 2.6 kW; max power UNVERIFIED; Azure ND MI300X v5: 96 vCPU SPR, 1,850 GiB, 8x 400 Gb/s IB; OCI: 112 OCPU 8480+, 2,048 GB, 8x 3.84 TB, 8x 400 Gb/s RDMA. AWS/GCP MI300X instances: not found (UNVERIFIED).",
+      "sources": [
+        "https://www.supermicro.com/en/products/system/gpu/8u/as-8125gs-tnmr2",
+        "https://lenovopress.lenovo.com/lp1910-thinksystem-sr685a-v3-server",
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9680",
+        "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/ndmi300xv5-series",
+        "https://docs.oracle.com/en-us/iaas/Content/Compute/References/computeshapes.htm",
+        "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-platform-data-sheet.pdf"
+      ]
+    },
+    "MI355X-8OAM": {
+      "gpu_key": "MI355X-288GB",
+      "gpus": 8,
+      "host_cpu": "2x AMD EPYC 9005 up to 192 c (Supermicro AS-8126GS-TNMR [MI325X/MI350X], AS-4126GS-NMR-LCC / AS-A126GS-TNMR [MI325X/MI355X], HPE XD685, Dell XE9785L)",
+      "host_ram_gb": 6000,
+      "local_nvme_tb": 61.44,
+      "nics": "8x PCIe Gen5 x16 LP GPU-direct + 2 FHHL (400G CX-7 / Broadcom); Infinity Fabric 7x153.6 GB/s per GPU, platform P2P 1,194.8 GB/s",
+      "it_power_w": null,
+      "cloud_equivalents": [
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.MI355X.8",
+          "gpus": 8
+        }
+      ],
+      "notes": "2,304 GB HBM3E (MI355X/MI350X) or 2,048 GB (MI325X); MI355X 1,400 W per OAM; RAM 6 TB (24 DIMM DDR5-6400); NVMe 8x 2.5\"; PSUs 6x 5.25 kW (AS-8126GS), 4x 6.6 kW liquid (AS-4126GS), 6x 6.6 kW (AS-A126GS), 12x 3 kW (XD685), 33 kW shelf (XE9785L); max power UNVERIFIED; OCI MI355X.8: 128 OCPU EPYC, 3,072 GB, 8x 7.68 TB, 8x 400 Gb/s RDMA.",
+      "sources": [
+        "https://www.supermicro.com/en/products/system/gpu/8u/as-8126gs-tnmr",
+        "https://www.supermicro.com/en/products/system/gpu/4u/as-4126gs-nmr-lcc",
+        "https://www.supermicro.com/en/products/system/gpu/10u/as-a126gs-tnmr",
+        "https://www.hpe.com/us/en/collaterals/collateral.a00073553enw.html",
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9785l",
+        "https://docs.oracle.com/en-us/iaas/Content/Compute/References/computeshapes.htm",
+        "https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/product-briefs/amd-instinct-mi350x-platform-brochure.pdf"
+      ]
+    },
+    "Gaudi3-8OAM": {
+      "gpu_key": "Gaudi3-128GB",
+      "gpus": 8,
+      "host_cpu": "2x Intel Xeon 6900P up to 128 c (Supermicro SYS-822GA-NGR3) or 2x Intel Xeon 4th/5th Gen up to 56/64 c (Dell XE9680 Gaudi 3)",
+      "host_ram_gb": 6000,
+      "local_nvme_tb": null,
+      "nics": "Scale-up: 21x 200 GbE per card on HLB-325 baseboard (all-to-all); scale-out: 6x OSFP 800GbE from baseboard (3x 200 GbE per card, 4.8 Tb/s per node); plus 2x PCIe 5.0 x16 + 2x x8 + AIOM (Supermicro) / 8 PCIe slots (Dell)",
+      "it_power_w": null,
+      "cloud_equivalents": [],
+      "notes": "1,024 GB HBM2e; Gaudi 3 900 W per OAM; RAM 6 TB (Supermicro 24 DIMM) / 4 TB (Dell 32 DIMM); NVMe 8x 2.5\" (capacity UNVERIFIED, hence null); PSUs 8x 3 kW (Supermicro) / 6x 3 kW (Dell); max power UNVERIFIED; no cloud instance catalogued in the report.",
+      "sources": [
+        "https://www.supermicro.com/en/products/system/gpu/8u/sys-822ga-ngr3",
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9680",
+        "https://cdrdv2.intel.com/v1/dl/getContent/817486"
+      ]
+    },
+    "GB200-NVL72-rack": {
+      "gpu_key": "GB200",
+      "gpus": 72,
+      "host_cpu": "36x NVIDIA Grace (72 Arm Neoverse V2 cores each; 2,592 total); 1 Grace per 2 GPUs; 18 compute trays",
+      "host_ram_gb": 17000,
+      "local_nvme_tb": 276.48,
+      "nics": "Per compute tray 4x ConnectX-7 400 Gb/s (400 Gb/s per GPU); 9 NVLink switch trays, 130 TB/s NVLink domain",
+      "it_power_w": 123600,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "u-p6e-gb200x72 UltraServer (p6e-gb200.36xlarge = 4 GPUs/VM)",
+          "gpus": 72
+        },
+        {
+          "provider": "GCP",
+          "instance": "a4x-highgpu-4g (4 GPUs/VM, 18 VMs per 72-GPU domain)",
+          "gpus": 4
+        },
+        {
+          "provider": "Azure",
+          "instance": "Standard_ND128isr_NDR_GB200_v6 (4 GPUs/VM, 18 VMs/rack)",
+          "gpus": 4
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.GB200.4",
+          "gpus": 4
+        }
+      ],
+      "notes": "13.4 TB HBM3e @ 576 TB/s; 17 TB LPDDR5X (host_ram_gb) @ 14 TB/s; 'total fast memory up to 30 TB'; local NVMe per tray 4x 3.84 TB E1.S RAID-0 (local_nvme_tb = 18 trays x 15.36 TB, derived); it_power_w ~123.6 kW incl. rectification losses per SemiAnalysis teardown (secondary; NVIDIA publishes no rack figure - UNVERIFIED); cloud VMs: AWS 960 GiB / 3x 7.5 TB / 144 Grace vCPU; GCP 884 GB; Azure 900 GiB / 16 TiB; OCI 960 GB / 4x 7.68 TB.",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/gb200-nvl72/",
+        "https://docs.nvidia.com/dgx-superpod/reference-architecture-scalable-infrastructure-gb200/latest/dgx-superpod-components.html",
+        "https://newsletter.semianalysis.com/p/gb200-hardware-architecture-and-component",
+        "https://aws.amazon.com/ec2/instance-types/p6/",
+        "https://docs.cloud.google.com/compute/docs/accelerator-optimized-machines",
+        "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/nd-gb200-v6-series",
+        "https://docs.oracle.com/en-us/iaas/Content/Compute/References/computeshapes.htm"
+      ]
+    },
+    "GB300-NVL72-rack": {
+      "gpu_key": "GB300",
+      "gpus": 72,
+      "host_cpu": "36x NVIDIA Grace (2,592 Arm Neoverse V2 cores); 18 compute trays",
+      "host_ram_gb": 17000,
+      "local_nvme_tb": null,
+      "nics": "ConnectX-8 SuperNIC 800 Gb/s per GPU (72x 800 Gb/s scale-out); NVLink 5 130 TB/s domain (9 switch trays x 2 NVSwitch)",
+      "it_power_w": 142000,
+      "cloud_equivalents": [
+        {
+          "provider": "AWS",
+          "instance": "P6e-GB300 UltraServer (specs UNVERIFIED)",
+          "gpus": 72
+        },
+        {
+          "provider": "GCP",
+          "instance": "a4x-maxgpu-4g-metal (4 GPUs/instance, 18 per domain)",
+          "gpus": 4
+        },
+        {
+          "provider": "Azure",
+          "instance": "Standard_ND128isr_GB300_v6 (4 GPUs/VM, 18 VMs/rack)",
+          "gpus": 4
+        },
+        {
+          "provider": "OCI",
+          "instance": "BM.GPU.GB300.4",
+          "gpus": 4
+        }
+      ],
+      "notes": "20.7 TB HBM3e ('20 TB') @ up to 576 TB/s; 17 TB LPDDR5X; 37 TB fast memory; it_power_w = 'up to 142 kW' per NVIDIA enterprise RA (8 power shelves x 33 kW); local NVMe per tray not stated in report (null); cloud VMs: Azure 864 GiB / 16 TiB / 4x 800 Gb/s IB; GCP 960 GB / 12,000 GiB / 4x CX-8 800 Gbps; OCI 960 GB / 4x 7.68 TB.",
+      "sources": [
+        "https://www.nvidia.com/en-us/data-center/gb300-nvl72/",
+        "https://docs.nvidia.com/enterprise-reference-architectures/nvl72-ai-factory/latest/components.html",
+        "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/nd-gb300-v6-series",
+        "https://docs.cloud.google.com/compute/docs/accelerator-optimized-machines",
+        "https://docs.oracle.com/en-us/iaas/Content/Compute/References/computeshapes.htm",
+        "https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-ec2-p6e-gb300-ultraservers-nvidia-gb300-nvl72-generally-available"
+      ]
+    }
+  }
+}
