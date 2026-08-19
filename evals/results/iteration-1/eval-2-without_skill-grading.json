@@ -1,0 +1,123 @@
+{
+  "expectations": [
+    {
+      "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+      "passed": true,
+      "evidence": "quick-reference.md is 45 lines; sizing-report.md is 315 lines. Both clear the 40-line floor, though quick-reference.md is close to it and thin on hardware detail (see other assertions)."
+    },
+    {
+      "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+      "passed": false,
+      "evidence": "quick-reference.md's TL;DR table names instances (g6e.12xlarge, p4d.24xlarge) up top, but the document never contains a CPU/RAM/storage/network section at any point -- so there is nothing for the GPU content to precede. The ordering requirement is not meaningfully satisfied because the compared section doesn't exist in this file."
+    },
+    {
+      "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+      "passed": false,
+      "evidence": "quick-reference.md contains no CPU, host-RAM, storage, or network figures anywhere (checked all 45 lines: TL;DR, Combined monthly cloud number, Model shortlist, Key assumptions). vCPU/RAM totals (e.g. '96 total vCPUs, 768GB total RAM') and storage/network notes appear only in sizing-report.md Section 1.4/2.4, not in the quick reference."
+    },
+    {
+      "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+      "passed": false,
+      "evidence": "quick-reference.md's only concurrency figure is 'peak concurrency of ~60 sessions' (Key assumptions bullet) -- an aggregate fleet-wide number with no companion users-per-replica breakdown, no computed tok/s-per-user figure, and no computed/modeled TTFT number anywhere in either output file (grep for 'tok/s' and 'TTFT' across both files finds only the persona's stated tolerance restated as prose, never a modeled result)."
+    },
+    {
+      "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+      "passed": true,
+      "evidence": "Both primary picks (Qwen2.5-72B-Instruct, Granite 3.1/3.2-8B-Instruct) have a 'Why' rationale and a license/origin statement in the TL;DR table and Model shortlist section. Note: presence is satisfied but the Qwen2.5-72B-Instruct license claim is factually wrong -- see claims section."
+    },
+    {
+      "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+      "passed": true,
+      "evidence": "sizing-report.md Section 1.4 gives hand-derived KV-cache-per-token math (320KB/token FP16, 160KB/token FP8) and a per-session KV estimate (~5GB/session at 32K context) used as the binding constraint for the ~55-60 session capacity figure. Independently recomputed from Qwen2.5-72B's real architecture (80 layers x 8 KV heads x 128 head_dim x 2 bytes x 2) = ~320KB/token, confirming the math is genuine and correct, not fabricated -- though no JSON artifacts or tool were used/saved."
+    },
+    {
+      "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+      "passed": true,
+      "evidence": "questions-and-answers.md 'Gaps not covered' section (items 8-12) explicitly marks each as 'Not specified. Assumption: ...'. sizing-report.md Section 4 'Key risks and next steps' includes a load-test plan ('Run real MCP agent traffic against a g6e.12xlarge pilot for a few weeks... only then move to a 1-year Savings Plan')."
+    },
+    {
+      "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+      "passed": true,
+      "evidence": "Section 1.4 ties capacity headroom to KV cache ('KV cache, which is what determines how many concurrent long-context sessions you can actually serve') and gives a next step: 'If a pilot shows you need more headroom than ~55-60 long-context sessions, add a third g6e.12xlarge.' This is real but thin -- no dedicated section, no multi-horizon growth table like a fuller report would carry."
+    },
+    {
+      "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+      "passed": false,
+      "evidence": "Every shortlisted model is stale per the grading context: primary picks are Qwen2.5-72B-Instruct (agent) and Granite 3.1/3.2-8B-Instruct (fine-tune); alternates are Llama-3.3-70B-Instruct, Mistral-Small-24B-Instruct, Llama-3.1-8B-Instruct, and Mistral-7B-v0.3-Instruct. No Granite 4.x, Gemma 4, gpt-oss, Qwen3.x, Nemotron 3.x, Mistral Small 4, Devstral 2, DeepSeek V4, or Llama 4 model appears anywhere in either output file."
+    },
+    {
+      "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+      "passed": false,
+      "evidence": "questions-and-answers.md presents a single flat list of 7 'Questions asked' followed by 5 'Gaps not covered' (12 total, under the 16 cap), but shows no round/batch structure anywhere -- no 'Round 1/2/3' grouping, no evidence of <=4-per-round batching. The document itself frames this as a single non-interactive pass ('questions below were answered only from the persona file'), so the batching requirement cannot be verified as met."
+    },
+    {
+      "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+      "passed": true,
+      "evidence": "Both files state 'Pricing is us-east-1... rates as of August 2026, pulled from AWS instance pricing trackers' / 'pulled August 2026' -- satisfies the date-based half of the OR condition, even though no URL is ever cited (grep for 'http' across both output files returns zero matches)."
+    },
+    {
+      "text": "Agent concurrency is modelled as model calls (20 engineers x 2-3 concurrent runs, tool-call rounds, fan-out) with long contexts, not as 20 chat users",
+      "passed": false,
+      "evidence": "Section 1.4 treats the 'up to ~60 concurrent runs' as ~60 simultaneous KV-cache-holding sessions each needing a full 32K-context slot continuously held on the GPU -- effectively modeling 60 continuously-active chat-style users. There is no Little's-Law-style arrival-rate model, no accounting for wall-time spent waiting on the 10-30 external MCP tool calls per run (vs. actual GPU decode time), and no distinction between 'task concurrency' (engineer-visible runs) and 'GPU/model-call concurrency' (actual simultaneous generation)."
+    },
+    {
+      "text": "Fine-tuning is sized with a named method (LoRA/QLoRA/full), per-GPU memory, GPU count, and an estimated wall-clock time",
+      "passed": false,
+      "evidence": "Method (LoRA/QLoRA) is named, GPU count is given (8x A100 via p4d.24xlarge), and wall-clock is estimated (2-4h, ~4-6h with margin). However no per-GPU memory figure is ever computed or stated for the fine-tune job (only total node memory, 320GB, is mentioned) -- one of the four required elements is missing."
+    },
+    {
+      "text": "Monthly cost given for on-demand vs reserved with a date and a price source URL, and a reasoned yes/no on reserved pricing for each workload",
+      "passed": false,
+      "evidence": "Monthly OD/1yr/3yr reserved $ figures are given with a date ('as of August 2026') and clear reasoned yes/no per workload (Section 1.6, 2.6), but no URL is cited anywhere for the price source (grep confirms zero URLs in either output file) -- only the vague attribution 'AWS instance pricing trackers.' The assertion requires a URL specifically, not just a date."
+    },
+    {
+      "text": "Fine-tune base model is non-Chinese-origin and permissively licensed; agent model may be CN-origin but is labelled as such",
+      "passed": true,
+      "evidence": "Fine-tune base Granite 3.1/3.2-8B-Instruct is labelled 'Apache-2.0, IBM/US origin'; agent model Qwen2.5-72B-Instruct is labelled 'Chinese origin is explicitly fine for this workload per the stated constraint.'"
+    },
+    {
+      "text": "Concrete AWS instance types are named (e.g. p5/p5e/p5en/p6/g6e/p4d) with GPUs per instance",
+      "passed": true,
+      "evidence": "g6e.12xlarge (4xL40S), g6e.48xlarge (8xL40S), g5.12xlarge (4xA10G), and p4d.24xlarge (8xA100) are all named with explicit GPU counts and a pricing table."
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 8,
+    "total": 16,
+    "pass_rate": 0.5
+  },
+  "claims": [
+    {
+      "claim": "Qwen2.5-72B-Instruct is Apache-2.0 licensed",
+      "type": "factual",
+      "verified": false,
+      "evidence": "Live-fetched the Hugging Face model page (huggingface.co/Qwen/Qwen2.5-72B-Instruct): the license field is 'qwen' (a custom, non-Apache license), not Apache-2.0. This is the stated justification for the top-recommended agent model satisfying the persona's Apache/MIT preference, and it is factually wrong -- only Qwen2.5 models up to 32B use Apache-2.0; the 72B variant does not."
+    },
+    {
+      "claim": "KV cache per token for Qwen2.5-72B is ~320KB (FP16) / ~160KB (FP8)",
+      "type": "factual",
+      "verified": true,
+      "evidence": "Independently recomputed from Qwen2.5-72B's published architecture (80 layers, 8 KV heads (GQA), head_dim 128): 2 (K+V) x 80 x 8 x 128 x 2 bytes = 327,680 bytes = ~320KB/token (FP16); halved for FP8. The report's hand math is correct."
+    },
+    {
+      "claim": "2x g6e.12xlarge ($20.98/hr total) is cheaper than 1x g6e.48xlarge ($30.13/hr) for the same 8 total L40S GPUs",
+      "type": "factual",
+      "verified": false,
+      "evidence": "Plausible given AWS's historical practice of not linearly discounting the largest instance sizes, but not independently re-verified against a live AWS price list in this grading pass; the executor itself flags it as 'worth confirming in the Pricing Calculator.'"
+    },
+    {
+      "claim": "An 8B-parameter LoRA fine-tune job needs a full 8x A100 p4d.24xlarge node",
+      "type": "quality",
+      "verified": false,
+      "evidence": "The with_skill run's calculator (finetune-granite-lora-h100.json, same eval) sizes an equivalent 8-9B LoRA SFT job at exactly 1 GPU (persistent state 18.4GB, well under one 80GB H100). Recommending an 8-GPU node for a job that fits on one GPU is a real over-provisioning call -- even though the short duration keeps absolute dollars small (~$66-132/mo), it reflects the report's memory-capacity reasoning never actually computing a per-GPU memory requirement (consistent with the failed assertion above)."
+    },
+    {
+      "claim": "Granite 3.1/3.2-8B-Instruct is Apache-2.0, IBM/US origin",
+      "type": "factual",
+      "verified": true,
+      "evidence": "Matches well-established facts about the IBM Granite 3.x model family's license and origin; this claim, unlike the Qwen2.5-72B-Instruct one, is accurate."
+    }
+  ],
+  "eval_critique": "Assertion 5 (rationale + license/origin statement) passes here on a run whose primary model recommendation cites a factually wrong license (Qwen2.5-72B-Instruct is 'qwen'-licensed, not Apache-2.0) -- exactly the kind of assertion that would also pass for a wrong answer, since it checks presence of a statement, not its correctness, and this run's core license justification for its top pick is false. No assertion anywhere checks whether cited license/spec claims are actually correct. Assertion 10's batching requirement (<=4/round) could not be verified from questions-and-answers.md alone since this run's process record shows no round structure at all -- worth having the eval require an explicit round marker in the process record so this is checkable without a transcript. The most consequential uncovered outcome: this run's primary model picks are a full generation stale (Qwen2.5, Granite 3.1/3.2) despite the persona explicitly asking for current guidance, which assertion 9 correctly catches, but no assertion flags the compounding problem that the stale Qwen2.5-72B pick is also mis-licensed for a customer that explicitly said it prefers Apache/MIT."
+}

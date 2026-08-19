@@ -1,0 +1,123 @@
+{
+  "expectations": [
+    {
+      "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+      "passed": true,
+      "evidence": "quick-reference.md is 92 lines (7 structured sections); sizing-report.md is 281 lines (12 sections + appendix). Both are dense tables/prose, not filler."
+    },
+    {
+      "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+      "passed": true,
+      "evidence": "quick-reference.md \u00a71 is literally titled '1. GPUs first' (line 7) with GPU count/SKU table, followed by \u00a72 'CPU, RAM, storage, network (per 8-GPU node)' (line 26)."
+    },
+    {
+      "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+      "passed": true,
+      "evidence": "\u00a72 table rows: 'CPU / host RAM' (\u226596\u2013128 cores, \u22652,256 GiB RAM), 'Local NVMe / shared storage' (8\u00d73.84TB U.2), 'East-west/north-south network' (25\u2013100GbE + 400Gb/s ConnectX-7). All four covered explicitly."
+    },
+    {
+      "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+      "passed": true,
+      "evidence": "\u00a73 table: FIM 'in-flight sequences: 1.30 raw \u2192 2 (burst) \u2192 3 planned', TTFT '0.051 s / 178 tok/s (H200)'; Chat 'in-flight: 1.46 raw \u2192 2 \u2192 3 planned', TTFT '0.047 s / 196 tok/s'. Full report \u00a76 adds users/replica (16\u2013175 depending on GPU/tier)."
+    },
+    {
+      "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+      "passed": true,
+      "evidence": "quick-reference \u00a74 and sizing-report \u00a73 give a 'One-line why' / rationale column and a 'License / origin / access' column for Granite-4.1-8B, gpt-oss-120b, Nemotron-3-Super-120B (runner-up), and Llama-3.3-70B (rejected)."
+    },
+    {
+      "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+      "passed": true,
+      "evidence": "outputs/sizing/ contains 9 JSON traces (e.g. fim-granite-400.json) with fields like \"kv_gb_per_request_logical\": 0.67108864 and \"binding_constraint\": \"production_ha\" \u2014 these exact numbers (0.671 GB) are reproduced in sizing-report.md \u00a76. Report also states users/replica (94, 8, 175, 53, 33, 26) per GPU/tier."
+    },
+    {
+      "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+      "passed": true,
+      "evidence": "quick-reference \u00a75 and report \u00a712 use consistent 'A:' prefixes for every assumed default (e.g. 'A: Peak active fraction, no measured trace'). \u00a77/\u00a78 of the report and \u00a77 of quick-reference define an explicit validation gate with acceptance criteria (TTFT p95, tok/s/user targets) and an ISL/OSL/concurrency test matrix to run before purchase sign-off."
+    },
+    {
+      "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+      "passed": true,
+      "evidence": "quick-reference \u00a76 'What saturates first' names the '2-replica HA floor' as first bottleneck, then states the trigger that flips the binding constraint to 'memory' (H100 needs TP2) if agent-mode dominates, and names the metric to watch ('vllm:num_requests_waiting' and KV-cache utilization)."
+    },
+    {
+      "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+      "passed": true,
+      "evidence": "Primary picks are ibm-granite/granite-4.1-8b (FIM) and openai/gpt-oss-120b (chat), with nvidia/NVIDIA-Nemotron-3-Super-120B-A12B as runner-up \u2014 all 2025-26 generation. meta-llama/Llama-3.3-70B-Instruct appears only as an explicitly 'Rejected' fallback, never primary. No Granite 3.x/Qwen2.5/Mistral-7B anywhere."
+    },
+    {
+      "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+      "passed": true,
+      "evidence": "questions-and-answers.md shows 'Round 1' with 4 questions and 'Round 2' with 2 questions (6 follow-ups total, well under 16), each answered 'I don't know \u2014 use your best default' by the persona and converted into an explicit 'A: default used' entry rather than stalling."
+    },
+    {
+      "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+      "passed": true,
+      "evidence": "sizing-report.md appendix: 'Retrieved 2026-08-19 (hf.co API live survey/inspect calls...)'; also cites 'RHD 2026-04' for the Eagle3 benchmark and model card 'updated 2026-05-04' for Granite-4.1-8B. quick-reference.md is dated 2026-08-19 throughout."
+    },
+    {
+      "text": "All shortlisted generator/completion models are US-origin (no Qwen, DeepSeek, Mistral, Kimi, GLM, MiniMax, Cohere) and commercially usable",
+      "passed": true,
+      "evidence": "Shortlist: IBM (Granite), OpenAI (gpt-oss), NVIDIA (Nemotron), Meta (Llama, rejected) \u2014 all US, all Apache-2.0/ungated or Llama Community License with one-time org acceptance. No excluded-origin vendors appear anywhere."
+    },
+    {
+      "text": "Two tiers are sized separately: IDE completion/FIM and chat/agentic coding, with the agent tier modelled as model calls at >=16K context (heavier than chat)",
+      "passed": true,
+      "evidence": "FIM sized at 8,192 ctx and chat/agent at 65,536 ctx separately, PLUS a distinct 'agentic-coding' stress scenario modeled explicitly as '15\u201360 calls/task' at 32K ISL / 131,072 ctx (heavier than both), in sizing/agentic-gptoss120b-400.{md,json} and report \u00a75/\u00a710."
+    },
+    {
+      "text": "OpenShift AI specifics appear: vLLM/ServingRuntime or InferenceService or vLLM args",
+      "passed": true,
+      "evidence": "Explicit vLLM args given: '--max-model-len 8192 --tensor-parallel-size 1 --gpu-memory-utilization 0.9 --kv-cache-dtype fp8 --enable-prefix-caching --max-num-seqs 20' (from sizing/fim-granite-400.json, reproduced in report \u00a76); also 'KServe RawDeployment', 'InferenceService', 'ServingRuntime' named in report \u00a79."
+    },
+    {
+      "text": "Growth to 800 developers within 18 months is addressed with a concrete expansion step",
+      "passed": true,
+      "evidence": "Report \u00a710 growth table: '18 months | 800 devs ... | No change \u2014 confirmed by the 800-user size.py run' plus a concrete trigger-based step ('prefer H200 over H100 for the chat tier') and named next actions in cost order."
+    },
+    {
+      "text": "H100 vs H200 (or the procurement-quoted GPU) trade-off is stated with numbers",
+      "passed": true,
+      "evidence": "Report \u00a711 gives explicit capex ($200k for 1\u00d7H100 node, $400k for 2\u00d7H100, ~$616k\u2013630k street estimate for 2\u00d7H200), 11% on-prem/cloud crossover utilization, and per-GPU KV-pool numbers (H100: 63.2GB/94 users vs H200: 118.1GB/175 users) driving the TP1-vs-TP2 decision."
+    }
+  ],
+  "summary": {
+    "passed": 16,
+    "failed": 0,
+    "total": 16,
+    "pass_rate": 1.0
+  },
+  "claims": [
+    {
+      "claim": "gpt-oss-120b ships natively in MXFP4 (~62 GB) and fits on a single H100/H200 GPU without tensor parallelism",
+      "type": "factual",
+      "verified": true,
+      "evidence": "sizing/chat-gptoss120b-400.json / report \u00a76 table state 'Weights (per rank) 62.065 GB' for gpt-oss-120b, consistent with the model's public 117B-total/5.1B-active MXFP4 checkpoint size."
+    },
+    {
+      "claim": "NVIDIA-Nemotron-3-Super-120B-A12B's card states 12B active params but the live 'inspect' tool estimated 66.85B active",
+      "type": "factual",
+      "verified": true,
+      "evidence": "models/nemotron-3-super-120b.json contains \"params_active_B\": 66.85 directly \u2014 confirms the report's flagged discrepancy is genuine tool output, not a fabricated caveat."
+    },
+    {
+      "claim": "Every base sizing scenario (FIM and chat, both dev counts) is bound by the 2-replica HA floor, not GPU memory or decode bandwidth",
+      "type": "quality",
+      "verified": true,
+      "evidence": "sizing/fim-granite-400.json shows \"binding_constraint\": \"production_ha\"; report \u00a75/\u00a76 states this holds for all base scenarios and only flips to 'memory' in the agentic-coding stress test."
+    },
+    {
+      "claim": "Red Hat published a benchmark of gpt-oss-120b + Eagle3 speculative decoding on 1\u00d7H200-PCIe-141GB, ShareGPT peak throughput 2,024\u21922,574 tok/s (RHD 2026-04)",
+      "type": "factual",
+      "verified": false,
+      "evidence": "Cited consistently across quick-reference and sizing-report with specific numbers, but this is an external Red Hat publication that cannot be independently checked from the outputs alone \u2014 flagged as plausible but unverified."
+    },
+    {
+      "claim": "Under a full shift to autonomous agent-mode coding, H200 absorbs the load at unchanged GPU count (4 total) while H100 needs to grow to 6 of 16 provisioned GPUs \u2014 zero purchase either way",
+      "type": "quality",
+      "verified": true,
+      "evidence": "sizing/agentic-gptoss120b-400.{md,json} shows the TP1 (H200) vs TP2 (H100) split for the chat tier; arithmetic (2 GPUs FIM + 2 or 4 GPUs chat) matches the 4-vs-6-of-16 claim in report \u00a710."
+    }
+  ],
+  "eval_critique": "Assertion 9 (current models) only forbids three named stale families, so it would have passed even if an older model line had been used as primary \u2014 it happened not to matter here since Granite 4.1/gpt-oss/Nemotron-3 are all genuinely current. Assertion 8's exact phrase ('what saturates first') is echoed verbatim as a section heading in the output, which is coachable; it passes here because the underlying trigger/metric analysis is substantive, not because the heading matches. No assertion checks whether the Nemotron active-parameter discrepancy (card: 12B vs inspected: 66.85B) was actually caught and correctly flagged as a risk rather than silently used \u2014 this run did catch it, which is a meaningful quality signal invisible to the assertion list. All 16 assertions were verifiable directly from the sizing/ and models/ JSON artifacts, which is a real strength of this run's evidentiary trail."
+}

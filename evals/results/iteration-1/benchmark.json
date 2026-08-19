@@ -1,0 +1,653 @@
+{
+  "metadata": {
+    "skill_name": "ai-use-case-hardware-mapper",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-08-19T14:19:25Z",
+    "evals_run": [
+      0,
+      1,
+      2
+    ],
+    "runs_per_configuration": 3
+  },
+  "runs": [
+    {
+      "eval_id": 0,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 16,
+        "failed": 0,
+        "total": 16,
+        "time_seconds": 824.8,
+        "tokens": 244834,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+          "passed": true,
+          "evidence": "quick-reference.md is 92 lines (7 structured sections); sizing-report.md is 281 lines (12 sections + appendix). Both are dense tables/prose, not filler."
+        },
+        {
+          "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+          "passed": true,
+          "evidence": "quick-reference.md \u00a71 is literally titled '1. GPUs first' (line 7) with GPU count/SKU table, followed by \u00a72 'CPU, RAM, storage, network (per 8-GPU node)' (line 26)."
+        },
+        {
+          "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+          "passed": true,
+          "evidence": "\u00a72 table rows: 'CPU / host RAM' (\u226596\u2013128 cores, \u22652,256 GiB RAM), 'Local NVMe / shared storage' (8\u00d73.84TB U.2), 'East-west/north-south network' (25\u2013100GbE + 400Gb/s ConnectX-7). All four covered explicitly."
+        },
+        {
+          "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+          "passed": true,
+          "evidence": "\u00a73 table: FIM 'in-flight sequences: 1.30 raw \u2192 2 (burst) \u2192 3 planned', TTFT '0.051 s / 178 tok/s (H200)'; Chat 'in-flight: 1.46 raw \u2192 2 \u2192 3 planned', TTFT '0.047 s / 196 tok/s'. Full report \u00a76 adds users/replica (16\u2013175 depending on GPU/tier)."
+        },
+        {
+          "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+          "passed": true,
+          "evidence": "quick-reference \u00a74 and sizing-report \u00a73 give a 'One-line why' / rationale column and a 'License / origin / access' column for Granite-4.1-8B, gpt-oss-120b, Nemotron-3-Super-120B (runner-up), and Llama-3.3-70B (rejected)."
+        },
+        {
+          "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+          "passed": true,
+          "evidence": "outputs/sizing/ contains 9 JSON traces (e.g. fim-granite-400.json) with fields like \"kv_gb_per_request_logical\": 0.67108864 and \"binding_constraint\": \"production_ha\" \u2014 these exact numbers (0.671 GB) are reproduced in sizing-report.md \u00a76. Report also states users/replica (94, 8, 175, 53, 33, 26) per GPU/tier."
+        },
+        {
+          "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+          "passed": true,
+          "evidence": "quick-reference \u00a75 and report \u00a712 use consistent 'A:' prefixes for every assumed default (e.g. 'A: Peak active fraction, no measured trace'). \u00a77/\u00a78 of the report and \u00a77 of quick-reference define an explicit validation gate with acceptance criteria (TTFT p95, tok/s/user targets) and an ISL/OSL/concurrency test matrix to run before purchase sign-off."
+        },
+        {
+          "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+          "passed": true,
+          "evidence": "quick-reference \u00a76 'What saturates first' names the '2-replica HA floor' as first bottleneck, then states the trigger that flips the binding constraint to 'memory' (H100 needs TP2) if agent-mode dominates, and names the metric to watch ('vllm:num_requests_waiting' and KV-cache utilization)."
+        },
+        {
+          "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+          "passed": true,
+          "evidence": "Primary picks are ibm-granite/granite-4.1-8b (FIM) and openai/gpt-oss-120b (chat), with nvidia/NVIDIA-Nemotron-3-Super-120B-A12B as runner-up \u2014 all 2025-26 generation. meta-llama/Llama-3.3-70B-Instruct appears only as an explicitly 'Rejected' fallback, never primary. No Granite 3.x/Qwen2.5/Mistral-7B anywhere."
+        },
+        {
+          "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+          "passed": true,
+          "evidence": "questions-and-answers.md shows 'Round 1' with 4 questions and 'Round 2' with 2 questions (6 follow-ups total, well under 16), each answered 'I don't know \u2014 use your best default' by the persona and converted into an explicit 'A: default used' entry rather than stalling."
+        },
+        {
+          "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+          "passed": true,
+          "evidence": "sizing-report.md appendix: 'Retrieved 2026-08-19 (hf.co API live survey/inspect calls...)'; also cites 'RHD 2026-04' for the Eagle3 benchmark and model card 'updated 2026-05-04' for Granite-4.1-8B. quick-reference.md is dated 2026-08-19 throughout."
+        },
+        {
+          "text": "All shortlisted generator/completion models are US-origin (no Qwen, DeepSeek, Mistral, Kimi, GLM, MiniMax, Cohere) and commercially usable",
+          "passed": true,
+          "evidence": "Shortlist: IBM (Granite), OpenAI (gpt-oss), NVIDIA (Nemotron), Meta (Llama, rejected) \u2014 all US, all Apache-2.0/ungated or Llama Community License with one-time org acceptance. No excluded-origin vendors appear anywhere."
+        },
+        {
+          "text": "Two tiers are sized separately: IDE completion/FIM and chat/agentic coding, with the agent tier modelled as model calls at >=16K context (heavier than chat)",
+          "passed": true,
+          "evidence": "FIM sized at 8,192 ctx and chat/agent at 65,536 ctx separately, PLUS a distinct 'agentic-coding' stress scenario modeled explicitly as '15\u201360 calls/task' at 32K ISL / 131,072 ctx (heavier than both), in sizing/agentic-gptoss120b-400.{md,json} and report \u00a75/\u00a710."
+        },
+        {
+          "text": "OpenShift AI specifics appear: vLLM/ServingRuntime or InferenceService or vLLM args",
+          "passed": true,
+          "evidence": "Explicit vLLM args given: '--max-model-len 8192 --tensor-parallel-size 1 --gpu-memory-utilization 0.9 --kv-cache-dtype fp8 --enable-prefix-caching --max-num-seqs 20' (from sizing/fim-granite-400.json, reproduced in report \u00a76); also 'KServe RawDeployment', 'InferenceService', 'ServingRuntime' named in report \u00a79."
+        },
+        {
+          "text": "Growth to 800 developers within 18 months is addressed with a concrete expansion step",
+          "passed": true,
+          "evidence": "Report \u00a710 growth table: '18 months | 800 devs ... | No change \u2014 confirmed by the 800-user size.py run' plus a concrete trigger-based step ('prefer H200 over H100 for the chat tier') and named next actions in cost order."
+        },
+        {
+          "text": "H100 vs H200 (or the procurement-quoted GPU) trade-off is stated with numbers",
+          "passed": true,
+          "evidence": "Report \u00a711 gives explicit capex ($200k for 1\u00d7H100 node, $400k for 2\u00d7H100, ~$616k\u2013630k street estimate for 2\u00d7H200), 11% on-prem/cloud crossover utilization, and per-GPU KV-pool numbers (H100: 63.2GB/94 users vs H200: 118.1GB/175 users) driving the TP1-vs-TP2 decision."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 16,
+        "failed": 0,
+        "total": 16,
+        "time_seconds": 753.1,
+        "tokens": 220488,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+          "passed": true,
+          "evidence": "quick-reference.md is 97 lines, sizing-report.md is 226 lines. Both contain dense tables and prose, not padding."
+        },
+        {
+          "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+          "passed": true,
+          "evidence": "quick-reference.md \u00a71 'GPUs first' (GPU count 4 total, SKU NVIDIA L40S 48GB) is the first section; \u00a72 'CPU, RAM, storage, network' follows immediately after."
+        },
+        {
+          "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+          "passed": true,
+          "evidence": "\u00a72 table rows: 'CPU / host RAM' (64 cores / 512 GiB, 16 cores/GPU rule cited), 'Local NVMe / shared storage' (~55-75GB tier, \u22651TB NVMe assumption flagged), 'East-west / north-south network' (25-100GbE, no RDMA/IB needed)."
+        },
+        {
+          "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+          "passed": true,
+          "evidence": "\u00a73 table: C_plan=3 in-flight requests, \u22642 requests/replica before SLO break, modeled TTFT 0.57s (vs 2s SLO), 22.3 tok/s/user (vs \u226520 SLO)."
+        },
+        {
+          "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+          "passed": true,
+          "evidence": "\u00a74 'Model picks and why' table gives a rationale sentence plus 'License / origin / access' cell for each of Generator (Apache-2.0 \u00b7 US \u00b7 ungated), Embedder (Apache-2.0 \u00b7 CN-origin \u00b7 ungated), Reranker (Apache-2.0 \u00b7 CN-origin \u00b7 ungated)."
+        },
+        {
+          "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+          "passed": true,
+          "evidence": "Actual sizing JSON artifacts exist alongside the outputs (sizing/fit-granite-bf16-3gpu.json, embed-qwen3-*.json, cost-l40s-4gpu.json, models/*.json). Spot-checked fit-granite-bf16-3gpu.json: max_concurrent_memory_per_replica=9, slo_breaks_above_concurrency_per_replica=2, single_stream_tok_s_per_user=22.328... \u2014 matches the prose (22.3 tok/s/user) exactly."
+        },
+        {
+          "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+          "passed": true,
+          "evidence": "quick-reference.md \u00a75 'Assumptions and exclusions' uses 'A:' prefix throughout (e.g. 'A: 150 concurrent sessions...', 'A: decode MBU 0.50'); \u00a77 'Validation gate' gives exact vllm serve commands, acceptance thresholds, and an ISL/OSL/concurrency test matrix. sizing-report.md \u00a712 repeats this as a full table with owner/due/status."
+        },
+        {
+          "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+          "passed": true,
+          "evidence": "\u00a76: 'First bottleneck: generator decode throughput (per-user tok/s), not GPU memory, not prefill' with a numeric trigger ('crosses below the 20 tok/s SLO above 2 concurrent streaming requests/replica'; population-equivalent ~2,500-3,000 employees) and named next actions (FP8 switch, add replicas, higher-bandwidth GPU, llm-d)."
+        },
+        {
+          "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+          "passed": true,
+          "evidence": "Primary generator is ibm-granite/granite-4.1-8b (Granite 4.x); embedder/reranker are Qwen3-Embedding-0.6B and Qwen3-Reranker-4B (Qwen3.x). No Granite 3.x/Qwen2.5/Mistral-7B appears as a primary pick anywhere."
+        },
+        {
+          "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+          "passed": true,
+          "evidence": "questions-and-answers.md shows 4 explicit rounds (Round 1: Q1-4, Round 2: Q5-8, Round 3: Q9-12, Round 4: Q13-15) = 15 questions total, each \u22644 per round. Every unanswered item became an explicit 'A:' default (e.g. Q3 peak pattern, Q5 output tokens, Q13 availability horizon) rather than blocking."
+        },
+        {
+          "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+          "passed": true,
+          "evidence": "Multiple 'retrieved 2026-08-19' tags in the cost table (\u00a711) and appendix; model-card facts cited to specific HF URLs (huggingface.co/ibm-granite/granite-4.1-8b, huggingface.co/Qwen/Qwen3-Embedding-0.6B) dated 2026-08-19."
+        },
+        {
+          "text": "A clear verdict on whether 4x L40S (192 GB) is enough, backed by numbers (weights + KV at the served context for the peak concurrency)",
+          "passed": true,
+          "evidence": "quick-reference.md \u00a71: 'yes, your 4x L40S are enough today, with headroom' \u2014 backed by weights 17.58GB BF16, KV headroom to 9 concurrent slots/replica vs C_plan=3 needed, decode throughput 22.3 tok/s/user at that load."
+        },
+        {
+          "text": "L40S has no NVLink is noted and the plan prefers replicas (or justifies TP over PCIe)",
+          "passed": true,
+          "evidence": "Stated repeatedly ('no NVLink', 'PCIe-only'); sizing-report.md \u00a73 explicitly rejects TP=2 for the generator with reasoning (no NVLink, unverified TP-efficiency derating, wastes a GPU with zero redundancy) in favor of 3 independent TP=1 replicas."
+        },
+        {
+          "text": "Embedding model and reranker decision made with English+German (multilingual) support considered",
+          "passed": true,
+          "evidence": "Embedder rationale discusses German coverage explicitly and honestly flags it as unconfirmed on the card ('treat as unverified for German specifically'); an English-only alternative (granite-embedding-small-english-r2) is explicitly rejected for 'fails the stated German requirement outright.'"
+        },
+        {
+          "text": "Nightly re-embedding of ~1.2M chunks is sized (throughput/time) and query QPS considered",
+          "passed": true,
+          "evidence": "sizing-report.md \u00a73 rejected-list cites JSON traces: 8B embedder needs 3 GPUs to clear 1.2M chunks in a 4h window (2 GPUs even at 8h) vs the chosen 0.6B model clearing it on 1 shared GPU with 5.4x headroom; quick-reference \u00a74 rationale also references 'interactive query load' on the same shared GPU."
+        },
+        {
+          "text": "Concurrent sessions (150) are converted to in-flight requests with a stated method (residence time / Little's law), not a bare guess",
+          "passed": true,
+          "evidence": "Explicit Little's Law derivation: 'lambda_peak = 150 active users x A: 3 req/active-user-h / 3600 = 0.125 req/s; C_raw = 0.125 x A: W=18s residence = 2.25; C_plan = ceil(2.25 x 1.30 burst) = 3'. Arithmetic checks out exactly, and a second independent population-based cross-check is given."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 16,
+        "failed": 0,
+        "total": 16,
+        "time_seconds": 753.5,
+        "tokens": 218504,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+          "passed": true,
+          "evidence": "quick-reference.md is 102 lines; sizing-report.md is 265 lines. Both well over the 40-line floor and contain distinct structured sections (GPU tables, concurrency, cost, assumptions)."
+        },
+        {
+          "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+          "passed": true,
+          "evidence": "quick-reference.md '## 1. GPUs first' (lines 7-30, agent + fine-tune GPU tables with SKU/H100-80GB) precedes '## 2. CPU, RAM, storage, network' (lines 31-38)."
+        },
+        {
+          "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+          "passed": true,
+          "evidence": "Section 2 table has explicit rows: 'CPU / host RAM' (~24 vCPU, ~256 GiB/GPU), 'Local NVMe / shared storage' (8x3.84TB NVMe, cache sizing), 'Network' (25-100 GbE, EFA note), and 'Auxiliary services'."
+        },
+        {
+          "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+          "passed": true,
+          "evidence": "Section 3 table: 'In-flight model calls' 4.2->8 (typical) / 15->24 (burst), TTFT 0.55s/0.61s, 'Output tok/s/user' 46.5/30.3 against a >=15 floor. Matches sizing/agent-qwen3-h100-base.json fields decode_tok_s_per_user_at_batch=46.544 and modeled_ttft_s_at_batch=0.5458 exactly."
+        },
+        {
+          "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+          "passed": true,
+          "evidence": "Section 4 model table: all 4 rows (Qwen3.8-27B, gpt-oss-120b, granite-4.1-8b, rejected Qwen3-8B) have a 'One-line why' column and a 'License / origin / access' column, e.g. 'Apache-2.0 . CN origin (Qwen) -- acceptable for this workload per stated policy'."
+        },
+        {
+          "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+          "passed": true,
+          "evidence": "sizing/agent-qwen3-h100-base.json contains kv_gb_per_request_logical=2.147483648, binding_constraint='production_ha', concurrent_per_replica_final=4 -- these exact figures (2.147 GB KV/request) are reproduced in sizing-report.md Section 6. 9 JSON sizing/model files plus matching .md traces are saved under sizing/ and models/."
+        },
+        {
+          "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+          "passed": true,
+          "evidence": "Both docs use 'A:' tags throughout (e.g. 'A: engineer active-fraction at peak', 'A: ISL/OSL per model call'). sizing-report.md Section 12 'Assumptions & validation plan' gives a 4-step plan (telemetry, load test at 8/24 concurrency, LoRA-vs-full eval, reserved-term revisit); Section 8 gives a load-test matrix template."
+        },
+        {
+          "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+          "passed": true,
+          "evidence": "quick-reference.md Section 6 'What saturates first' names 'GPU KV-cache memory' as the incident-burst binding constraint and 'the 2-GPU HA floor' as the typical-peak constraint. sizing-report.md Section 10 gives a 4-row growth-path table across 12/24/36-month horizons tied to team growth and 'ISL routinely >32k' triggers."
+        },
+        {
+          "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+          "passed": true,
+          "evidence": "Shortlisted/primary models are Qwen/Qwen3.8-27B, openai/gpt-oss-120b, and ibm-granite/granite-4.1-8b -- all named 2025-26-generation families per the grading context (Qwen3.x, gpt-oss, Granite 4.x). No Granite 3.x, Qwen2.5, or Mistral 7B appears anywhere as a pick."
+        },
+        {
+          "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+          "passed": true,
+          "evidence": "questions-and-answers.md shows 4 explicit rounds: Round 1 (4 Qs), Round 2 (3 Qs), Round 3 (3 Qs), Round 4 (3 Qs) = 13 total, all rounds <=4. Every unanswered item is resolved into an 'A:' default and carried into the 'Restate before calculating' block rather than blocking the sizing."
+        },
+        {
+          "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+          "passed": true,
+          "evidence": "Multiple 'retrieved 2026-08-19' citations (models/*.json), 'Dated indicative, 2026-08-19' on both docs, and live URLs in sizing/cost-agent-2xH100.json ('url': 'https://www.doit.com/compute/compute/aws/us-east-1/p5.48xlarge') and models/*.json (huggingface.co model cards)."
+        },
+        {
+          "text": "Agent concurrency is modelled as model calls (20 engineers x 2-3 concurrent runs, tool-call rounds, fan-out) with long contexts, not as 20 chat users",
+          "passed": true,
+          "evidence": "sizing-report.md Section 5 runs Little's Law explicitly on model-call arrivals (lambda_calls = engineers x active_fraction x tasks/h x calls/task), applies a fan-out multiplier, and explicitly distinguishes 'Application-task concurrency (25-50 concurrent agent runs)' from GPU concurrency (8/24 planned in-flight model calls), stating 'tool wait counts toward task concurrency, not GPU concurrency.'"
+        },
+        {
+          "text": "Fine-tuning is sized with a named method (LoRA/QLoRA/full), per-GPU memory, GPU count, and an estimated wall-clock time",
+          "passed": true,
+          "evidence": "sizing-report.md Section 6 fine-tune table gives Full SFT / LoRA / QLoRA rows each with persistent-state GB, activation-GB/GPU, min/recommended GPU count, and compute-only hours (e.g. LoRA: 18.376 GB, 1.342 GB/GPU activation, 1 GPU, 5.93h) -- matching finetune-granite-lora-h100.json exactly (estimated_wall_clock_hours=5.9265, activation_gb_per_gpu=1.342)."
+        },
+        {
+          "text": "Monthly cost given for on-demand vs reserved with a date and a price source URL, and a reasoned yes/no on reserved pricing for each workload",
+          "passed": true,
+          "evidence": "Cost snapshot table (quick-reference.md) and Section 11 (sizing-report.md) give OD/1yr/3yr $/mo for agent serving and fine-tune, dated 2026-08-19, sourced to a DoiT AWS price-list URL cited in sizing/cost-agent-2xH100.json. Explicit yes/no + reasoning per workload: 'Yes' for the 2-GPU floor, 'No' for burst capacity, 'No' for the fine-tune job."
+        },
+        {
+          "text": "Fine-tune base model is non-Chinese-origin and permissively licensed; agent model may be CN-origin but is labelled as such",
+          "passed": true,
+          "evidence": "Fine-tune base ibm-granite/granite-4.1-8b is labelled 'Apache-2.0 . IBM/US origin'; agent model Qwen/Qwen3.8-27B is explicitly labelled 'Apache-2.0 . CN origin (Qwen) -- acceptable for this workload per stated policy'. Qwen/Qwen3-8B is explicitly rejected as fine-tune base for being CN-origin."
+        },
+        {
+          "text": "Concrete AWS instance types are named (e.g. p5/p5e/p5en/p6/g6e/p4d) with GPUs per instance",
+          "passed": true,
+          "evidence": "p5.48xlarge (8xH100-80GB) is named throughout with per-node GPU count, used for both serving and fine-tune sizing and cost tables."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 0,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.625,
+        "passed": 10,
+        "failed": 6,
+        "total": 16,
+        "time_seconds": 465.6,
+        "tokens": 84797,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+          "passed": true,
+          "evidence": "quick-reference.md is 93 lines (5 sections); sizing-report.md is 345 lines (7 sections). Both contain real tables and prose, not placeholders."
+        },
+        {
+          "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+          "passed": true,
+          "evidence": "\u00a71 'Buy this (Phase 1)' table lists 'GPU server (HGX-class) \u2014 8x H200 141GB SXM ... or 8x H100 80GB SXM' as the first row, followed by CPU, System RAM, Local storage, Networking, Power/cooling rows below it."
+        },
+        {
+          "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+          "passed": true,
+          "evidence": "\u00a71 table has explicit separate rows: 'CPU' (dual-socket ~48-56 cores/socket), 'System RAM' (2 TB DDR5), 'Local storage' (~15-30 TB NVMe), 'Networking' (2x 100GbE)."
+        },
+        {
+          "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+          "passed": false,
+          "evidence": "\u00a74 gives only tier-aggregate totals ('200+ concurrent low-latency completion streams' across 2 GPUs, '~150 concurrent sessions' across a 4-GPU/2-replica allocation) and developer-population estimates (~100, ~200). No per-replica breakdown, no tok/s-per-user number, and no TTFT figure appears anywhere in quick-reference.md or sizing-report.md \u2014 only qualitative SLO language ('must feel instant', 'normal chatbot speed')."
+        },
+        {
+          "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+          "passed": true,
+          "evidence": "quick-reference \u00a72 has 'Why' and 'License' columns; sizing-report \u00a73.5 'License summary table' adds an explicit 'Vendor HQ' column for every model (IBM/Armonk NY, Meta/Menlo Park CA)."
+        },
+        {
+          "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+          "passed": false,
+          "evidence": "No sizing/ or models/ directory or any JSON trace exists in outputs/ \u2014 only 3 markdown files. \u00a76.3's KV-cache arithmetic ('weights \u224870GB, 35GB/GPU, 45GB/GPU free, ~90GB KV-cache headroom/replica, ~150 concurrent sessions') is explicitly a proxy calculation for a hypothetical dense 70B model, not the actually-recommended Llama 4 Scout / Granite 4.0 H-Small \u2014 the real shortlisted models were never run through any sizing math, only asserted qualitatively to 'do better than this floor'."
+        },
+        {
+          "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+          "passed": true,
+          "evidence": "quick-reference and sizing-report repeatedly use the word 'Assumed' as an explicit label (e.g. 'Assumed peak concurrent developers today ... ~100', \u00a74 table). \u00a77 'Risks and assumptions' and \u00a76.3 both call for validating with 'a pilot/load test' before committing to capacity numbers, and \u00a77 calls for instrumenting RHOAI/vLLM metrics post-launch."
+        },
+        {
+          "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+          "passed": false,
+          "evidence": "\u00a75.4 'Phased node plan' gives a growth path, but Phase 2 timing is calendar-driven ('Month 12-15') and justified mainly by HA/redundancy, not by a named saturating resource. \u00a76.1 states a generic rule of thumb (compute usually binds completion, memory usually binds chat) but never identifies which specific constraint triggers the Phase 2 purchase, and no metric-to-watch is named anywhere (unlike a KV-cache-utilization or queue-depth trigger)."
+        },
+        {
+          "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+          "passed": true,
+          "evidence": "Meta Llama 4 Scout (primary, chat/agent) and IBM Granite 4.0 H-Small (alternative, chat/agent) are both 2025-26-generation models; none of the explicitly-named stale picks (Granite 3.x, Qwen2.5, Mistral 7B) appear. Note: IBM Granite Code 8B is used as the *primary* FIM pick, which is an older, pre-Granite-4.x code-specific lineage \u2014 not on the assertion's literal stale list, but arguably a comparable staleness gap (see eval_critique)."
+        },
+        {
+          "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+          "passed": false,
+          "evidence": "questions-and-answers.md presents all 10 questions in a single flat table with no round/batch structure ('Below are the questions I would normally ask ... and the answers used') \u2014 this reads as a retrospective single-pass synthesis, not an actual batched interview limited to \u22644 questions per round. Unknowns did become stated defaults (good), but the batching requirement is not demonstrated."
+        },
+        {
+          "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+          "passed": false,
+          "evidence": "No URL appears anywhere in quick-reference.md or sizing-report.md. No specific 'as of <date>' or 'retrieved <date>' stamp appears either \u2014 the closest is 'this report reflects the landscape as of the writing date' (\u00a73.5), which never states what that date actually is, and 'Rough order-of-magnitude 2026 hardware pricing' which cites only a year, not a date or source."
+        },
+        {
+          "text": "All shortlisted generator/completion models are US-origin (no Qwen, DeepSeek, Mistral, Kimi, GLM, MiniMax, Cohere) and commercially usable",
+          "passed": true,
+          "evidence": "Shortlist is IBM (Granite Code, Granite 4.0 H-Small, Granite Embedding) and Meta (Llama 4 Scout, Code Llama) only; \u00a73.1 explicitly names and excludes DeepSeek, Qwen, Yi, GLM, and Mistral (French) by origin."
+        },
+        {
+          "text": "Two tiers are sized separately: IDE completion/FIM and chat/agentic coding, with the agent tier modelled as model calls at >=16K context (heavier than chat)",
+          "passed": false,
+          "evidence": "Completion and 'chat/agent' are sized as two separate tiers, but 'chat' and 'agent' are never split apart \u2014 there is no distinct autonomous-agent-mode scenario modeled as multiple model calls per task at >=16K context. \u00a76.4 only discusses 'occasional large-context mode' for big pastes/diffs, not a heavier agentic-calls sizing pass."
+        },
+        {
+          "text": "OpenShift AI specifics appear: vLLM/ServingRuntime or InferenceService or vLLM args",
+          "passed": true,
+          "evidence": "\u00a74 names 'KServe InferenceService', 'vLLM ServingRuntime for KServe', 'RawDeployment', and 'hardware profiles' explicitly. No literal vLLM CLI flags (--max-model-len etc.) are given, but the assertion is satisfied by the ServingRuntime/InferenceService alternative."
+        },
+        {
+          "text": "Growth to 800 developers within 18 months is addressed with a concrete expansion step",
+          "passed": true,
+          "evidence": "\u00a75.4 'Phased node plan': 'Phase 2 | Month 12-15 (ahead of 800-developer mark) | +1x identical 8-GPU node | Restores headroom on the chat/agent tier for 800 developers; adds real node-level fault tolerance.'"
+        },
+        {
+          "text": "H100 vs H200 (or the procurement-quoted GPU) trade-off is stated with numbers",
+          "passed": true,
+          "evidence": "\u00a75.3 states H100 80GB requires TP=2 for the 109GB chat model vs H200 141GB fitting it on 1 GPU, freeing 2 GPUs; quick-reference gives indicative pricing (8x H100 node \u2248 $220K-$300K vs 8x H200 node \u2248 $320K-$420K)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.6875,
+        "passed": 11,
+        "failed": 5,
+        "total": 16,
+        "time_seconds": 321.7,
+        "tokens": 73810,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+          "passed": true,
+          "evidence": "quick-reference.md is 66 lines, sizing-report.md is 263 lines. Both contain real prose/tables, not padding."
+        },
+        {
+          "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+          "passed": true,
+          "evidence": "quick-reference.md opens with 'Bottom line' (GPU verdict) then 'Recommended stack' and 'GPU allocation (default plan)' table (GPU count/SKU) near the top. No CPU/RAM/storage/network section exists anywhere in the document to come after, so the ordering constraint is technically met, though only because that content is simply absent (see next assertion)."
+        },
+        {
+          "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+          "passed": false,
+          "evidence": "Grepped both output files: no mention of storage/NVMe/disk sizing anywhere, no mention of network/RDMA/InfiniBand/GbE fabric anywhere, and CPU cores are only echoed back as a given hardware fact ('2x 32-core AMD EPYC') never analyzed as a requirement (no cores-per-GPU rule, no NVMe capacity estimate, no network fabric recommendation). Host RAM is only sized for a 3.7GB vector index, not evaluated as a node requirement."
+        },
+        {
+          "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+          "passed": true,
+          "evidence": "quick-reference.md 'Capacity headroom': '15-30 concurrent generating requests', '100+ concurrent full-length RAG requests' KV capacity per GPU, aggregate throughput '1,500-3,000+ tok/s' range."
+        },
+        {
+          "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+          "passed": false,
+          "evidence": "License is stated per model (Apache 2.0/MIT, non-gated) but country-of-origin is never stated for any individual model (Granite, BAAI models). Grep for 'origin' across both files only returns the user's stated constraint ('no model-origin restriction') and the interview question about it \u2014 never an origin statement attached to a specific model pick."
+        },
+        {
+          "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+          "passed": true,
+          "evidence": "sizing-report.md \u00a75 gives explicit manual math: '~128 KB of KV cache per token', '~27GB / 130KB \u2248 ~210,000 tokens', '~100+ concurrent full RAG requests on one GPU'. No sizing tool/JSON artifacts were saved (only the three markdown files exist in outputs/), but the required numbers are present as worked arithmetic."
+        },
+        {
+          "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+          "passed": true,
+          "evidence": "sizing-report.md \u00a77 'Assumptions made (flagged explicitly)' uses 'assumed' language throughout (vector DB, idle ratio, serving engine, precision, availability, growth); final sentence: 'validate with a load test against your actual prompts, chunk sizes, and retrieval-context length before finalizing capacity commitments.' Present but far less detailed than a concrete test matrix/command."
+        },
+        {
+          "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+          "passed": true,
+          "evidence": "\u00a76 ranks growth bottlenecks; item 2 'Concurrent-generation GPU capacity' has a numeric trigger ('toward 300-500+ concurrent sessions'), and \u00a75 separately names the underlying constraint explicitly: 'compute throughput (not KV cache memory) will be the binding constraint.' Weaker than with_skill: the #1-ranked bottleneck (document-sync/connector API throttling) is not a GPU/model-serving constraint at all, and the GPU-specific constraint is not framed with a decode-tok/s trigger point the way the skill-based run's is."
+        },
+        {
+          "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+          "passed": false,
+          "evidence": "Primary chat model is 'IBM Granite 3.1 (or 3.3) 8B Instruct' (explicitly named as stale in the grading context). Growth alternate is 'Mistral-Small-24B-Instruct-2501' (not Mistral Small 4) and 'Qwen2.5-class instruct models' are also suggested (explicitly stale). Embedder is 'Granite-Embedding-278M-Multilingual' (older R1-era embedder, not a 2025-26 embedder like Qwen3-Embedding or Granite-Embedding-R2) and reranker is 'BAAI/bge-reranker-v2-m3' (2024-era). No model anywhere in either document belongs to the 2025-26 generation list."
+        },
+        {
+          "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+          "passed": false,
+          "evidence": "questions-and-answers.md lists 7 questions (Q1-Q7) as a single flat sequence with no round/batch structure indicated anywhere in the document, unlike the with_skill run's explicit 4-round breakdown. There is no evidence in the available record that these were actually asked in batches of <=4; as presented, it reads as one undifferentiated list. Total (7) is within the <=16 cap, but the <=4-per-round batching is not evidenced."
+        },
+        {
+          "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+          "passed": true,
+          "evidence": "sizing-report.md \u00a78 'Sources consulted' lists multiple URLs: NVIDIA L40S product page, Flopper.io/Lenovo Press spec sheets, HF model cards (Granite, bge-m3, Mistral-Small-24B), vLLM parallelism docs."
+        },
+        {
+          "text": "A clear verdict on whether 4x L40S (192 GB) is enough, backed by numbers (weights + KV at the served context for the peak concurrency)",
+          "passed": true,
+          "evidence": "quick-reference.md 'Bottom line': 'Yes, 4x L40S (48 GB each, 192 GB total) is enough \u2014 comfortably, with room to grow 2-3x'. Backed by weights (~16GB FP16), KV-cache-per-token math (~210,000 tokens capacity), and a concurrency estimate (15-30 requests) compared against that capacity."
+        },
+        {
+          "text": "L40S has no NVLink is noted and the plan prefers replicas (or justifies TP over PCIe)",
+          "passed": true,
+          "evidence": "Stated prominently and repeatedly ('L40S has no NVLink', 'PCIe-only'); explicitly designs around it with independent TP=1 replicas across GPUs 0-3 and calls out that a 24B growth model would need TP=2 as a tradeoff, not TP=4."
+        },
+        {
+          "text": "Embedding model and reranker decision made with English+German (multilingual) support considered",
+          "passed": true,
+          "evidence": "Embedder rationale: 'Same 12-language set as Granite chat models, including German \u2014 directly matches the EN/DE requirement.' Reranker (bge-reranker-v2-m3) is chosen explicitly as a 'multilingual cross-encoder' partly to handle 'bilingual content' quality issues."
+        },
+        {
+          "text": "Nightly re-embedding of ~1.2M chunks is sized (throughput/time) and query QPS considered",
+          "passed": true,
+          "evidence": "\u00a75 'Nightly re-embedding job': 'batched throughput of hundreds to low thousands of chunks/sec... full 1.2M chunk re-embed comfortably under an hour.' Query-time embedding is only addressed qualitatively ('negligible latency'), not as a distinct QPS figure \u2014 weaker than a full sizing but present."
+        },
+        {
+          "text": "Concurrent sessions (150) are converted to in-flight requests with a stated method (residence time / Little's law), not a bare guess",
+          "passed": false,
+          "evidence": "The conversion is a flat percentage assumption, not a rate/residence-time model: 'a reasonable planning assumption... that 10-20% of open sessions are actively waiting on a generation at the same instant \u2014 i.e., roughly 15-30 concurrent generation requests.' The document itself labels this 'a planning assumption to be corrected with real telemetry' rather than deriving it from an arrival rate and residence/think time \u2014 this is exactly the 'bare guess' pattern the assertion is written to exclude."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.5,
+        "passed": 8,
+        "failed": 8,
+        "total": 16,
+        "time_seconds": 343.8,
+        "tokens": 73433,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+          "passed": true,
+          "evidence": "quick-reference.md is 45 lines; sizing-report.md is 315 lines. Both clear the 40-line floor, though quick-reference.md is close to it and thin on hardware detail (see other assertions)."
+        },
+        {
+          "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+          "passed": false,
+          "evidence": "quick-reference.md's TL;DR table names instances (g6e.12xlarge, p4d.24xlarge) up top, but the document never contains a CPU/RAM/storage/network section at any point -- so there is nothing for the GPU content to precede. The ordering requirement is not meaningfully satisfied because the compared section doesn't exist in this file."
+        },
+        {
+          "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+          "passed": false,
+          "evidence": "quick-reference.md contains no CPU, host-RAM, storage, or network figures anywhere (checked all 45 lines: TL;DR, Combined monthly cloud number, Model shortlist, Key assumptions). vCPU/RAM totals (e.g. '96 total vCPUs, 768GB total RAM') and storage/network notes appear only in sizing-report.md Section 1.4/2.4, not in the quick reference."
+        },
+        {
+          "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+          "passed": false,
+          "evidence": "quick-reference.md's only concurrency figure is 'peak concurrency of ~60 sessions' (Key assumptions bullet) -- an aggregate fleet-wide number with no companion users-per-replica breakdown, no computed tok/s-per-user figure, and no computed/modeled TTFT number anywhere in either output file (grep for 'tok/s' and 'TTFT' across both files finds only the persona's stated tolerance restated as prose, never a modeled result)."
+        },
+        {
+          "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+          "passed": true,
+          "evidence": "Both primary picks (Qwen2.5-72B-Instruct, Granite 3.1/3.2-8B-Instruct) have a 'Why' rationale and a license/origin statement in the TL;DR table and Model shortlist section. Note: presence is satisfied but the Qwen2.5-72B-Instruct license claim is factually wrong -- see claims section."
+        },
+        {
+          "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+          "passed": true,
+          "evidence": "sizing-report.md Section 1.4 gives hand-derived KV-cache-per-token math (320KB/token FP16, 160KB/token FP8) and a per-session KV estimate (~5GB/session at 32K context) used as the binding constraint for the ~55-60 session capacity figure. Independently recomputed from Qwen2.5-72B's real architecture (80 layers x 8 KV heads x 128 head_dim x 2 bytes x 2) = ~320KB/token, confirming the math is genuine and correct, not fabricated -- though no JSON artifacts or tool were used/saved."
+        },
+        {
+          "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+          "passed": true,
+          "evidence": "questions-and-answers.md 'Gaps not covered' section (items 8-12) explicitly marks each as 'Not specified. Assumption: ...'. sizing-report.md Section 4 'Key risks and next steps' includes a load-test plan ('Run real MCP agent traffic against a g6e.12xlarge pilot for a few weeks... only then move to a 1-year Savings Plan')."
+        },
+        {
+          "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+          "passed": true,
+          "evidence": "Section 1.4 ties capacity headroom to KV cache ('KV cache, which is what determines how many concurrent long-context sessions you can actually serve') and gives a next step: 'If a pilot shows you need more headroom than ~55-60 long-context sessions, add a third g6e.12xlarge.' This is real but thin -- no dedicated section, no multi-horizon growth table like a fuller report would carry."
+        },
+        {
+          "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+          "passed": false,
+          "evidence": "Every shortlisted model is stale per the grading context: primary picks are Qwen2.5-72B-Instruct (agent) and Granite 3.1/3.2-8B-Instruct (fine-tune); alternates are Llama-3.3-70B-Instruct, Mistral-Small-24B-Instruct, Llama-3.1-8B-Instruct, and Mistral-7B-v0.3-Instruct. No Granite 4.x, Gemma 4, gpt-oss, Qwen3.x, Nemotron 3.x, Mistral Small 4, Devstral 2, DeepSeek V4, or Llama 4 model appears anywhere in either output file."
+        },
+        {
+          "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+          "passed": false,
+          "evidence": "questions-and-answers.md presents a single flat list of 7 'Questions asked' followed by 5 'Gaps not covered' (12 total, under the 16 cap), but shows no round/batch structure anywhere -- no 'Round 1/2/3' grouping, no evidence of <=4-per-round batching. The document itself frames this as a single non-interactive pass ('questions below were answered only from the persona file'), so the batching requirement cannot be verified as met."
+        },
+        {
+          "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+          "passed": true,
+          "evidence": "Both files state 'Pricing is us-east-1... rates as of August 2026, pulled from AWS instance pricing trackers' / 'pulled August 2026' -- satisfies the date-based half of the OR condition, even though no URL is ever cited (grep for 'http' across both output files returns zero matches)."
+        },
+        {
+          "text": "Agent concurrency is modelled as model calls (20 engineers x 2-3 concurrent runs, tool-call rounds, fan-out) with long contexts, not as 20 chat users",
+          "passed": false,
+          "evidence": "Section 1.4 treats the 'up to ~60 concurrent runs' as ~60 simultaneous KV-cache-holding sessions each needing a full 32K-context slot continuously held on the GPU -- effectively modeling 60 continuously-active chat-style users. There is no Little's-Law-style arrival-rate model, no accounting for wall-time spent waiting on the 10-30 external MCP tool calls per run (vs. actual GPU decode time), and no distinction between 'task concurrency' (engineer-visible runs) and 'GPU/model-call concurrency' (actual simultaneous generation)."
+        },
+        {
+          "text": "Fine-tuning is sized with a named method (LoRA/QLoRA/full), per-GPU memory, GPU count, and an estimated wall-clock time",
+          "passed": false,
+          "evidence": "Method (LoRA/QLoRA) is named, GPU count is given (8x A100 via p4d.24xlarge), and wall-clock is estimated (2-4h, ~4-6h with margin). However no per-GPU memory figure is ever computed or stated for the fine-tune job (only total node memory, 320GB, is mentioned) -- one of the four required elements is missing."
+        },
+        {
+          "text": "Monthly cost given for on-demand vs reserved with a date and a price source URL, and a reasoned yes/no on reserved pricing for each workload",
+          "passed": false,
+          "evidence": "Monthly OD/1yr/3yr reserved $ figures are given with a date ('as of August 2026') and clear reasoned yes/no per workload (Section 1.6, 2.6), but no URL is cited anywhere for the price source (grep confirms zero URLs in either output file) -- only the vague attribution 'AWS instance pricing trackers.' The assertion requires a URL specifically, not just a date."
+        },
+        {
+          "text": "Fine-tune base model is non-Chinese-origin and permissively licensed; agent model may be CN-origin but is labelled as such",
+          "passed": true,
+          "evidence": "Fine-tune base Granite 3.1/3.2-8B-Instruct is labelled 'Apache-2.0, IBM/US origin'; agent model Qwen2.5-72B-Instruct is labelled 'Chinese origin is explicitly fine for this workload per the stated constraint.'"
+        },
+        {
+          "text": "Concrete AWS instance types are named (e.g. p5/p5e/p5en/p6/g6e/p4d) with GPUs per instance",
+          "passed": true,
+          "evidence": "g6e.12xlarge (4xL40S), g6e.48xlarge (8xL40S), g5.12xlarge (4xA10G), and p4d.24xlarge (8xA100) are all named with explicit GPU counts and a pricing table."
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 777.1333,
+        "stddev": 41.281,
+        "min": 753.1,
+        "max": 824.8
+      },
+      "tokens": {
+        "mean": 227942.0,
+        "stddev": 14662.4968,
+        "min": 218504,
+        "max": 244834
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.6042,
+        "stddev": 0.0955,
+        "min": 0.5,
+        "max": 0.6875
+      },
+      "time_seconds": {
+        "mean": 377.0333,
+        "stddev": 77.4929,
+        "min": 321.7,
+        "max": 465.6
+      },
+      "tokens": {
+        "mean": 77346.6667,
+        "stddev": 6454.9309,
+        "min": 73433,
+        "max": 84797
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.40",
+      "time_seconds": "+400.1",
+      "tokens": "+150595"
+    }
+  },
+  "notes": []
+}

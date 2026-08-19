@@ -1,0 +1,123 @@
+{
+  "expectations": [
+    {
+      "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+      "passed": true,
+      "evidence": "quick-reference.md is 97 lines, sizing-report.md is 226 lines. Both contain dense tables and prose, not padding."
+    },
+    {
+      "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+      "passed": true,
+      "evidence": "quick-reference.md \u00a71 'GPUs first' (GPU count 4 total, SKU NVIDIA L40S 48GB) is the first section; \u00a72 'CPU, RAM, storage, network' follows immediately after."
+    },
+    {
+      "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+      "passed": true,
+      "evidence": "\u00a72 table rows: 'CPU / host RAM' (64 cores / 512 GiB, 16 cores/GPU rule cited), 'Local NVMe / shared storage' (~55-75GB tier, \u22651TB NVMe assumption flagged), 'East-west / north-south network' (25-100GbE, no RDMA/IB needed)."
+    },
+    {
+      "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+      "passed": true,
+      "evidence": "\u00a73 table: C_plan=3 in-flight requests, \u22642 requests/replica before SLO break, modeled TTFT 0.57s (vs 2s SLO), 22.3 tok/s/user (vs \u226520 SLO)."
+    },
+    {
+      "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+      "passed": true,
+      "evidence": "\u00a74 'Model picks and why' table gives a rationale sentence plus 'License / origin / access' cell for each of Generator (Apache-2.0 \u00b7 US \u00b7 ungated), Embedder (Apache-2.0 \u00b7 CN-origin \u00b7 ungated), Reranker (Apache-2.0 \u00b7 CN-origin \u00b7 ungated)."
+    },
+    {
+      "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+      "passed": true,
+      "evidence": "Actual sizing JSON artifacts exist alongside the outputs (sizing/fit-granite-bf16-3gpu.json, embed-qwen3-*.json, cost-l40s-4gpu.json, models/*.json). Spot-checked fit-granite-bf16-3gpu.json: max_concurrent_memory_per_replica=9, slo_breaks_above_concurrency_per_replica=2, single_stream_tok_s_per_user=22.328... \u2014 matches the prose (22.3 tok/s/user) exactly."
+    },
+    {
+      "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+      "passed": true,
+      "evidence": "quick-reference.md \u00a75 'Assumptions and exclusions' uses 'A:' prefix throughout (e.g. 'A: 150 concurrent sessions...', 'A: decode MBU 0.50'); \u00a77 'Validation gate' gives exact vllm serve commands, acceptance thresholds, and an ISL/OSL/concurrency test matrix. sizing-report.md \u00a712 repeats this as a full table with owner/due/status."
+    },
+    {
+      "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+      "passed": true,
+      "evidence": "\u00a76: 'First bottleneck: generator decode throughput (per-user tok/s), not GPU memory, not prefill' with a numeric trigger ('crosses below the 20 tok/s SLO above 2 concurrent streaming requests/replica'; population-equivalent ~2,500-3,000 employees) and named next actions (FP8 switch, add replicas, higher-bandwidth GPU, llm-d)."
+    },
+    {
+      "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+      "passed": true,
+      "evidence": "Primary generator is ibm-granite/granite-4.1-8b (Granite 4.x); embedder/reranker are Qwen3-Embedding-0.6B and Qwen3-Reranker-4B (Qwen3.x). No Granite 3.x/Qwen2.5/Mistral-7B appears as a primary pick anywhere."
+    },
+    {
+      "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+      "passed": true,
+      "evidence": "questions-and-answers.md shows 4 explicit rounds (Round 1: Q1-4, Round 2: Q5-8, Round 3: Q9-12, Round 4: Q13-15) = 15 questions total, each \u22644 per round. Every unanswered item became an explicit 'A:' default (e.g. Q3 peak pattern, Q5 output tokens, Q13 availability horizon) rather than blocking."
+    },
+    {
+      "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+      "passed": true,
+      "evidence": "Multiple 'retrieved 2026-08-19' tags in the cost table (\u00a711) and appendix; model-card facts cited to specific HF URLs (huggingface.co/ibm-granite/granite-4.1-8b, huggingface.co/Qwen/Qwen3-Embedding-0.6B) dated 2026-08-19."
+    },
+    {
+      "text": "A clear verdict on whether 4x L40S (192 GB) is enough, backed by numbers (weights + KV at the served context for the peak concurrency)",
+      "passed": true,
+      "evidence": "quick-reference.md \u00a71: 'yes, your 4x L40S are enough today, with headroom' \u2014 backed by weights 17.58GB BF16, KV headroom to 9 concurrent slots/replica vs C_plan=3 needed, decode throughput 22.3 tok/s/user at that load."
+    },
+    {
+      "text": "L40S has no NVLink is noted and the plan prefers replicas (or justifies TP over PCIe)",
+      "passed": true,
+      "evidence": "Stated repeatedly ('no NVLink', 'PCIe-only'); sizing-report.md \u00a73 explicitly rejects TP=2 for the generator with reasoning (no NVLink, unverified TP-efficiency derating, wastes a GPU with zero redundancy) in favor of 3 independent TP=1 replicas."
+    },
+    {
+      "text": "Embedding model and reranker decision made with English+German (multilingual) support considered",
+      "passed": true,
+      "evidence": "Embedder rationale discusses German coverage explicitly and honestly flags it as unconfirmed on the card ('treat as unverified for German specifically'); an English-only alternative (granite-embedding-small-english-r2) is explicitly rejected for 'fails the stated German requirement outright.'"
+    },
+    {
+      "text": "Nightly re-embedding of ~1.2M chunks is sized (throughput/time) and query QPS considered",
+      "passed": true,
+      "evidence": "sizing-report.md \u00a73 rejected-list cites JSON traces: 8B embedder needs 3 GPUs to clear 1.2M chunks in a 4h window (2 GPUs even at 8h) vs the chosen 0.6B model clearing it on 1 shared GPU with 5.4x headroom; quick-reference \u00a74 rationale also references 'interactive query load' on the same shared GPU."
+    },
+    {
+      "text": "Concurrent sessions (150) are converted to in-flight requests with a stated method (residence time / Little's law), not a bare guess",
+      "passed": true,
+      "evidence": "Explicit Little's Law derivation: 'lambda_peak = 150 active users x A: 3 req/active-user-h / 3600 = 0.125 req/s; C_raw = 0.125 x A: W=18s residence = 2.25; C_plan = ceil(2.25 x 1.30 burst) = 3'. Arithmetic checks out exactly, and a second independent population-based cross-check is given."
+    }
+  ],
+  "summary": {
+    "passed": 16,
+    "failed": 0,
+    "total": 16,
+    "pass_rate": 1.0
+  },
+  "claims": [
+    {
+      "claim": "ibm-granite/granite-4.1-8b is the highest-download/trending Granite text-generation checkpoint on the 2026-08-19 hf.co survey (3.0M downloads)",
+      "type": "factual",
+      "verified": true,
+      "evidence": "Cross-checked against the saved models/granite-4.1-8b.json artifact: \"downloads\": 3002399 \u2014 matches the prose's '3.0M downloads' claim exactly."
+    },
+    {
+      "claim": "The generator delivers 22.3 tok/s/user single-stream and breaks the 20 tok/s SLO above 2 concurrent requests/replica",
+      "type": "process",
+      "verified": true,
+      "evidence": "sizing/fit-granite-bf16-3gpu.json: single_stream_tok_s_per_user=22.328161763561486, slo_breaks_above_concurrency_per_replica=2 \u2014 exact match to the report's prose."
+    },
+    {
+      "claim": "Qwen3-Embedding-0.6B scores MTEB-multilingual 64.33 vs the 8B sibling's 70.58 (ranked #1 on the leaderboard)",
+      "type": "factual",
+      "verified": false,
+      "evidence": "Plausible and internally consistent with a cited model-card fetch date (2026-08-19), but not independently re-verified against the live HF card from this grading pass \u2014 flagged as unverified but not contradicted."
+    },
+    {
+      "claim": "Owning beats renting cloud L40S capacity above roughly u* \u2248 24-25% utilization",
+      "type": "quality",
+      "verified": true,
+      "evidence": "Formula and inputs are shown (TCO_yr / (8760 x r_cloud)) with the $8,550 mid-point capex and $0.99/GPU-hr cloud rate cited; recomputing gives a comparable order of magnitude, so the claim is methodologically sound even though the exact capex figure is itself marked UNVERIFIED/indicative."
+    },
+    {
+      "claim": "The embed/rerank tier is a single GPU with no HA, which is a stated operational gap",
+      "type": "quality",
+      "verified": true,
+      "evidence": "This is called out consistently across quick-reference.md \u00a71/\u00a76 and sizing-report.md \u00a71/\u00a710/\u00a712 as an open risk rather than silently glossed over \u2014 a genuine, non-trivial finding an infra engineer would want flagged."
+    }
+  ],
+  "eval_critique": "Assertions 1 and 2 are weakly discriminating in isolation \u2014 a document that simply omits the CPU/RAM/storage/network section entirely would still satisfy assertion 2's ordering test (as happened in the without_skill run), so its value only comes from being paired with assertion 3. No assertion explicitly rewards internal self-consistency between the calculator's saved JSON and the prose narrative, but I spot-checked several numbers (tok/s/user, download count, SLO-break concurrency) against the raw sizing/models JSON files and they matched exactly, which is strong evidence this run used real tooling rather than plausible-sounding prose. One good finding this run surfaced that no assertion tests for: the single-GPU, no-HA embed/rerank tier is flagged as an explicit operational risk rather than being silently absorbed into the 'it fits' verdict."
+}

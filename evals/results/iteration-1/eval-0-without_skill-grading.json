@@ -1,0 +1,123 @@
+{
+  "expectations": [
+    {
+      "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+      "passed": true,
+      "evidence": "quick-reference.md is 93 lines (5 sections); sizing-report.md is 345 lines (7 sections). Both contain real tables and prose, not placeholders."
+    },
+    {
+      "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+      "passed": true,
+      "evidence": "\u00a71 'Buy this (Phase 1)' table lists 'GPU server (HGX-class) \u2014 8x H200 141GB SXM ... or 8x H100 80GB SXM' as the first row, followed by CPU, System RAM, Local storage, Networking, Power/cooling rows below it."
+    },
+    {
+      "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+      "passed": true,
+      "evidence": "\u00a71 table has explicit separate rows: 'CPU' (dual-socket ~48-56 cores/socket), 'System RAM' (2 TB DDR5), 'Local storage' (~15-30 TB NVMe), 'Networking' (2x 100GbE)."
+    },
+    {
+      "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+      "passed": false,
+      "evidence": "\u00a74 gives only tier-aggregate totals ('200+ concurrent low-latency completion streams' across 2 GPUs, '~150 concurrent sessions' across a 4-GPU/2-replica allocation) and developer-population estimates (~100, ~200). No per-replica breakdown, no tok/s-per-user number, and no TTFT figure appears anywhere in quick-reference.md or sizing-report.md \u2014 only qualitative SLO language ('must feel instant', 'normal chatbot speed')."
+    },
+    {
+      "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+      "passed": true,
+      "evidence": "quick-reference \u00a72 has 'Why' and 'License' columns; sizing-report \u00a73.5 'License summary table' adds an explicit 'Vendor HQ' column for every model (IBM/Armonk NY, Meta/Menlo Park CA)."
+    },
+    {
+      "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+      "passed": false,
+      "evidence": "No sizing/ or models/ directory or any JSON trace exists in outputs/ \u2014 only 3 markdown files. \u00a76.3's KV-cache arithmetic ('weights \u224870GB, 35GB/GPU, 45GB/GPU free, ~90GB KV-cache headroom/replica, ~150 concurrent sessions') is explicitly a proxy calculation for a hypothetical dense 70B model, not the actually-recommended Llama 4 Scout / Granite 4.0 H-Small \u2014 the real shortlisted models were never run through any sizing math, only asserted qualitatively to 'do better than this floor'."
+    },
+    {
+      "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+      "passed": true,
+      "evidence": "quick-reference and sizing-report repeatedly use the word 'Assumed' as an explicit label (e.g. 'Assumed peak concurrent developers today ... ~100', \u00a74 table). \u00a77 'Risks and assumptions' and \u00a76.3 both call for validating with 'a pilot/load test' before committing to capacity numbers, and \u00a77 calls for instrumenting RHOAI/vLLM metrics post-launch."
+    },
+    {
+      "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+      "passed": false,
+      "evidence": "\u00a75.4 'Phased node plan' gives a growth path, but Phase 2 timing is calendar-driven ('Month 12-15') and justified mainly by HA/redundancy, not by a named saturating resource. \u00a76.1 states a generic rule of thumb (compute usually binds completion, memory usually binds chat) but never identifies which specific constraint triggers the Phase 2 purchase, and no metric-to-watch is named anywhere (unlike a KV-cache-utilization or queue-depth trigger)."
+    },
+    {
+      "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+      "passed": true,
+      "evidence": "Meta Llama 4 Scout (primary, chat/agent) and IBM Granite 4.0 H-Small (alternative, chat/agent) are both 2025-26-generation models; none of the explicitly-named stale picks (Granite 3.x, Qwen2.5, Mistral 7B) appear. Note: IBM Granite Code 8B is used as the *primary* FIM pick, which is an older, pre-Granite-4.x code-specific lineage \u2014 not on the assertion's literal stale list, but arguably a comparable staleness gap (see eval_critique)."
+    },
+    {
+      "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+      "passed": false,
+      "evidence": "questions-and-answers.md presents all 10 questions in a single flat table with no round/batch structure ('Below are the questions I would normally ask ... and the answers used') \u2014 this reads as a retrospective single-pass synthesis, not an actual batched interview limited to \u22644 questions per round. Unknowns did become stated defaults (good), but the batching requirement is not demonstrated."
+    },
+    {
+      "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+      "passed": false,
+      "evidence": "No URL appears anywhere in quick-reference.md or sizing-report.md. No specific 'as of <date>' or 'retrieved <date>' stamp appears either \u2014 the closest is 'this report reflects the landscape as of the writing date' (\u00a73.5), which never states what that date actually is, and 'Rough order-of-magnitude 2026 hardware pricing' which cites only a year, not a date or source."
+    },
+    {
+      "text": "All shortlisted generator/completion models are US-origin (no Qwen, DeepSeek, Mistral, Kimi, GLM, MiniMax, Cohere) and commercially usable",
+      "passed": true,
+      "evidence": "Shortlist is IBM (Granite Code, Granite 4.0 H-Small, Granite Embedding) and Meta (Llama 4 Scout, Code Llama) only; \u00a73.1 explicitly names and excludes DeepSeek, Qwen, Yi, GLM, and Mistral (French) by origin."
+    },
+    {
+      "text": "Two tiers are sized separately: IDE completion/FIM and chat/agentic coding, with the agent tier modelled as model calls at >=16K context (heavier than chat)",
+      "passed": false,
+      "evidence": "Completion and 'chat/agent' are sized as two separate tiers, but 'chat' and 'agent' are never split apart \u2014 there is no distinct autonomous-agent-mode scenario modeled as multiple model calls per task at >=16K context. \u00a76.4 only discusses 'occasional large-context mode' for big pastes/diffs, not a heavier agentic-calls sizing pass."
+    },
+    {
+      "text": "OpenShift AI specifics appear: vLLM/ServingRuntime or InferenceService or vLLM args",
+      "passed": true,
+      "evidence": "\u00a74 names 'KServe InferenceService', 'vLLM ServingRuntime for KServe', 'RawDeployment', and 'hardware profiles' explicitly. No literal vLLM CLI flags (--max-model-len etc.) are given, but the assertion is satisfied by the ServingRuntime/InferenceService alternative."
+    },
+    {
+      "text": "Growth to 800 developers within 18 months is addressed with a concrete expansion step",
+      "passed": true,
+      "evidence": "\u00a75.4 'Phased node plan': 'Phase 2 | Month 12-15 (ahead of 800-developer mark) | +1x identical 8-GPU node | Restores headroom on the chat/agent tier for 800 developers; adds real node-level fault tolerance.'"
+    },
+    {
+      "text": "H100 vs H200 (or the procurement-quoted GPU) trade-off is stated with numbers",
+      "passed": true,
+      "evidence": "\u00a75.3 states H100 80GB requires TP=2 for the 109GB chat model vs H200 141GB fitting it on 1 GPU, freeing 2 GPUs; quick-reference gives indicative pricing (8x H100 node \u2248 $220K-$300K vs 8x H200 node \u2248 $320K-$420K)."
+    }
+  ],
+  "summary": {
+    "passed": 10,
+    "failed": 6,
+    "total": 16,
+    "pass_rate": 0.625
+  },
+  "claims": [
+    {
+      "claim": "Llama 4 Scout (17B active / 109B total MoE) at FP8 fits on a single H200 (141GB) or two H100s via TP=2",
+      "type": "factual",
+      "verified": true,
+      "evidence": "Arithmetic checks out (109GB < 141GB single-GPU H200; 109GB split across 2\u00d780GB H100 also fits), and is consistent with Llama 4 Scout's publicly documented parameter count."
+    },
+    {
+      "claim": "IBM Granite 4.0 H-Small reports ~70% lower memory and 2x faster inference vs comparable dense models in multi-session, long-context serving",
+      "type": "factual",
+      "verified": false,
+      "evidence": "Presented as an IBM-published claim but no URL or citation is given anywhere in the outputs, so it cannot be checked against a source from the available artifacts \u2014 also the direct cause of the failed source-citation assertion."
+    },
+    {
+      "claim": "Chat/agent tier concurrency floor of ~150 sessions is a conservative estimate because it substitutes a dense-70B proxy model for the actual MoE/hybrid picks",
+      "type": "process",
+      "verified": true,
+      "evidence": "Report explicitly states this in \u00a76.3 ('this report computes a conservative floor using ... a dense 70B-class transformer ... then notes why the actually-recommended models should beat that floor') \u2014 the caveat is honestly disclosed, but it also means no real calculator evidence exists for the recommended models themselves."
+    },
+    {
+      "claim": "Mistral is excluded from the shortlist because it is French-headquartered, not US",
+      "type": "factual",
+      "verified": true,
+      "evidence": "Mistral AI is publicly headquartered in Paris, France \u2014 the exclusion rationale in \u00a73.1 is factually correct."
+    },
+    {
+      "claim": "IBM Granite Code 8B is the best primary pick for inline completion",
+      "type": "quality",
+      "verified": false,
+      "evidence": "Granite Code is an older, code-specific IBM lineage that predates the Granite 4.x generation used elsewhere in the same report (as the chat/agent Apache-only alternative) \u2014 the report never explains why a newer Granite 4.x model wasn't considered for the completion tier, which is a plausible staleness gap given IBM's own current-generation models are cited nearby for a different tier."
+    }
+  ],
+  "eval_critique": "Assertion 9 (current models) is under-inclusive: its explicit stale list (Granite 3.x/Qwen2.5/Mistral 7B) let 'IBM Granite Code 8B' pass as the primary FIM pick even though it is arguably a more dated lineage than Granite 3.x, and no assertion caught this \u2014 a genuine quality gap invisible to the eval. Assertion 6's wording ('KV cache per request... or binding constraint numbers appear') is ambiguous about whether proxy-model arithmetic for a different, unselected architecture counts as legitimate calculator evidence for the actual recommendation; I graded it as not counting, but a looser reading could pass it. The single largest qualitative difference between the two runs \u2014 whether an actual sizing tool/calculator was invoked at all, versus hand-derived back-of-envelope math \u2014 is only indirectly tested by assertion 6 and not by any assertion that directly rewards tool-verifiable output (e.g., checking for saved JSON/CSV artifacts as a hard requirement rather than an 'or' alternative)."
+}

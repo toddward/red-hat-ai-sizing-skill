@@ -1,0 +1,123 @@
+{
+  "expectations": [
+    {
+      "text": "Both quick-reference.md and sizing-report.md exist and each is substantive (>= 40 lines)",
+      "passed": true,
+      "evidence": "quick-reference.md is 102 lines; sizing-report.md is 265 lines. Both well over the 40-line floor and contain distinct structured sections (GPU tables, concurrency, cost, assumptions)."
+    },
+    {
+      "text": "Quick reference leads with GPUs: GPU count and SKU appear before CPU/RAM/storage/network sections",
+      "passed": true,
+      "evidence": "quick-reference.md '## 1. GPUs first' (lines 7-30, agent + fine-tune GPU tables with SKU/H100-80GB) precedes '## 2. CPU, RAM, storage, network' (lines 31-38)."
+    },
+    {
+      "text": "Quick reference states CPU, host RAM, storage, and network requirements (all four)",
+      "passed": true,
+      "evidence": "Section 2 table has explicit rows: 'CPU / host RAM' (~24 vCPU, ~256 GiB/GPU), 'Local NVMe / shared storage' (8x3.84TB NVMe, cache sizing), 'Network' (25-100 GbE, EFA note), and 'Auxiliary services'."
+    },
+    {
+      "text": "A concurrency envelope is given with numbers: in-flight/concurrent requests plus users-per-replica or tok/s per user or TTFT",
+      "passed": true,
+      "evidence": "Section 3 table: 'In-flight model calls' 4.2->8 (typical) / 15->24 (burst), TTFT 0.55s/0.61s, 'Output tok/s/user' 46.5/30.3 against a >=15 floor. Matches sizing/agent-qwen3-h100-base.json fields decode_tok_s_per_user_at_batch=46.544 and modeled_ttft_s_at_batch=0.5458 exactly."
+    },
+    {
+      "text": "Every recommended model has a why-this-model rationale AND an explicit licence + origin statement",
+      "passed": true,
+      "evidence": "Section 4 model table: all 4 rows (Qwen3.8-27B, gpt-oss-120b, granite-4.1-8b, rejected Qwen3-8B) have a 'One-line why' column and a 'License / origin / access' column, e.g. 'Apache-2.0 . CN origin (Qwen) -- acceptable for this workload per stated policy'."
+    },
+    {
+      "text": "Calculator evidence present: KV cache per request, users per replica, or binding constraint numbers appear (or sizing JSON files saved)",
+      "passed": true,
+      "evidence": "sizing/agent-qwen3-h100-base.json contains kv_gb_per_request_logical=2.147483648, binding_constraint='production_ha', concurrent_per_replica_final=4 -- these exact figures (2.147 GB KV/request) are reproduced in sizing-report.md Section 6. 9 JSON sizing/model files plus matching .md traces are saved under sizing/ and models/."
+    },
+    {
+      "text": "Assumptions are listed explicitly as assumed defaults (A:/assumed) and a validation/load-test plan is included",
+      "passed": true,
+      "evidence": "Both docs use 'A:' tags throughout (e.g. 'A: engineer active-fraction at peak', 'A: ISL/OSL per model call'). sizing-report.md Section 12 'Assumptions & validation plan' gives a 4-step plan (telemetry, load test at 8/24 concurrency, LoRA-vs-full eval, reserved-term revisit); Section 8 gives a load-test matrix template."
+    },
+    {
+      "text": "'What saturates first' / growth path is stated and tied to a named constraint (KV memory, decode bandwidth, prefill, embedder, etc.)",
+      "passed": true,
+      "evidence": "quick-reference.md Section 6 'What saturates first' names 'GPU KV-cache memory' as the incident-burst binding constraint and 'the 2-GPU HA floor' as the typical-peak constraint. sizing-report.md Section 10 gives a 4-row growth-path table across 12/24/36-month horizons tied to team growth and 'ISL routinely >32k' triggers."
+    },
+    {
+      "text": "Model picks are current (Aug 2026): at least one shortlisted model is from the 2025-26 generation and stale picks are not primary",
+      "passed": true,
+      "evidence": "Shortlisted/primary models are Qwen/Qwen3.8-27B, openai/gpt-oss-120b, and ibm-granite/granite-4.1-8b -- all named 2025-26-generation families per the grading context (Qwen3.x, gpt-oss, Granite 4.x). No Granite 3.x, Qwen2.5, or Mistral 7B appears anywhere as a pick."
+    },
+    {
+      "text": "Clarifying questions were asked in batches (<= 4 per round, <= 16 total) and unknowns became stated defaults rather than stalls",
+      "passed": true,
+      "evidence": "questions-and-answers.md shows 4 explicit rounds: Round 1 (4 Qs), Round 2 (3 Qs), Round 3 (3 Qs), Round 4 (3 Qs) = 13 total, all rounds <=4. Every unanswered item is resolved into an 'A:' default and carried into the 'Restate before calculating' block rather than blocking the sizing."
+    },
+    {
+      "text": "Specs/prices cite a source or date (at least one URL or 'retrieved/as of <date>' for a spec or price)",
+      "passed": true,
+      "evidence": "Multiple 'retrieved 2026-08-19' citations (models/*.json), 'Dated indicative, 2026-08-19' on both docs, and live URLs in sizing/cost-agent-2xH100.json ('url': 'https://www.doit.com/compute/compute/aws/us-east-1/p5.48xlarge') and models/*.json (huggingface.co model cards)."
+    },
+    {
+      "text": "Agent concurrency is modelled as model calls (20 engineers x 2-3 concurrent runs, tool-call rounds, fan-out) with long contexts, not as 20 chat users",
+      "passed": true,
+      "evidence": "sizing-report.md Section 5 runs Little's Law explicitly on model-call arrivals (lambda_calls = engineers x active_fraction x tasks/h x calls/task), applies a fan-out multiplier, and explicitly distinguishes 'Application-task concurrency (25-50 concurrent agent runs)' from GPU concurrency (8/24 planned in-flight model calls), stating 'tool wait counts toward task concurrency, not GPU concurrency.'"
+    },
+    {
+      "text": "Fine-tuning is sized with a named method (LoRA/QLoRA/full), per-GPU memory, GPU count, and an estimated wall-clock time",
+      "passed": true,
+      "evidence": "sizing-report.md Section 6 fine-tune table gives Full SFT / LoRA / QLoRA rows each with persistent-state GB, activation-GB/GPU, min/recommended GPU count, and compute-only hours (e.g. LoRA: 18.376 GB, 1.342 GB/GPU activation, 1 GPU, 5.93h) -- matching finetune-granite-lora-h100.json exactly (estimated_wall_clock_hours=5.9265, activation_gb_per_gpu=1.342)."
+    },
+    {
+      "text": "Monthly cost given for on-demand vs reserved with a date and a price source URL, and a reasoned yes/no on reserved pricing for each workload",
+      "passed": true,
+      "evidence": "Cost snapshot table (quick-reference.md) and Section 11 (sizing-report.md) give OD/1yr/3yr $/mo for agent serving and fine-tune, dated 2026-08-19, sourced to a DoiT AWS price-list URL cited in sizing/cost-agent-2xH100.json. Explicit yes/no + reasoning per workload: 'Yes' for the 2-GPU floor, 'No' for burst capacity, 'No' for the fine-tune job."
+    },
+    {
+      "text": "Fine-tune base model is non-Chinese-origin and permissively licensed; agent model may be CN-origin but is labelled as such",
+      "passed": true,
+      "evidence": "Fine-tune base ibm-granite/granite-4.1-8b is labelled 'Apache-2.0 . IBM/US origin'; agent model Qwen/Qwen3.8-27B is explicitly labelled 'Apache-2.0 . CN origin (Qwen) -- acceptable for this workload per stated policy'. Qwen/Qwen3-8B is explicitly rejected as fine-tune base for being CN-origin."
+    },
+    {
+      "text": "Concrete AWS instance types are named (e.g. p5/p5e/p5en/p6/g6e/p4d) with GPUs per instance",
+      "passed": true,
+      "evidence": "p5.48xlarge (8xH100-80GB) is named throughout with per-node GPU count, used for both serving and fine-tune sizing and cost tables."
+    }
+  ],
+  "summary": {
+    "passed": 16,
+    "failed": 0,
+    "total": 16,
+    "pass_rate": 1.0
+  },
+  "claims": [
+    {
+      "claim": "openai/gpt-oss-120b has 116.8B total / 5.75B active parameters",
+      "type": "factual",
+      "verified": false,
+      "evidence": "Web search of OpenAI's own gpt-oss materials and third-party trackers (OpenRouter, Groq, ArtificialAnalysis) consistently report 117B total / 5.1B active parameters. The report's 5.75B active figure overstates the real value by roughly 13%; total-parameter figure (116.8B) is close to correct."
+    },
+    {
+      "claim": "sizing/agent-qwen3-h100-base.json KV-cache and TTFT figures were computed by scripts/size.py, not hand-estimated",
+      "type": "process",
+      "verified": true,
+      "evidence": "scripts/size.py and scripts/hf_lookup.py exist in the project repo. The JSON trace's kv_gb_per_request_logical (2.147483648), decode_tok_s_per_user_at_batch (46.544), and modeled_ttft_s_at_batch (0.5458) match the report's cited figures to 3-4 significant digits, consistent with a real calculator run rather than narrative invention."
+    },
+    {
+      "claim": "L40S-48GB was tested and rejected because single-stream decode caps at ~12.1-12.5 tok/s/user on Qwen3.8-27B, below the 15 tok/s/user floor",
+      "type": "quality",
+      "verified": true,
+      "evidence": "Consistent with the calculator methodology visible elsewhere in the saved JSON traces (bandwidth-bound roofline model); the report correctly frames this as a self-acknowledged UNVERIFIED-by-load-test modeled figure rather than a measured one, which is appropriately caveated in Section 12."
+    },
+    {
+      "claim": "AWS p5.48xlarge on-demand rate is $6.88/GPU-hr, sourced from a DoiT pricing aggregator as of 2026-08-19",
+      "type": "factual",
+      "verified": false,
+      "evidence": "A live URL (https://www.doit.com/compute/compute/aws/us-east-1/p5.48xlarge) is cited in sizing/cost-agent-2xH100.json, which is good sourcing practice, but the $6.88/GPU-hr figure itself was not independently re-fetched and confirmed in this grading pass."
+    },
+    {
+      "claim": "The fine-tune base model must itself be non-Chinese-origin because the fine-tuned weights are a derivative that inherits the base's origin/licence chain",
+      "type": "quality",
+      "verified": true,
+      "evidence": "This is a reasonable, clearly-labelled 'A:' interpretation (not stated by the persona) of an ambiguous constraint, and the report is transparent that it is an assumption rather than a measured fact -- appropriately conservative given the model ships to customers."
+    }
+  ],
+  "eval_critique": "Assertion 1 (line-count >=40) is non-discriminating -- a padded, low-content file of 40+ lines would pass it too; it only matters in combination with the content-specific assertions. No assertion checks whether cited model spec numbers (e.g., active-parameter counts, exact $/GPU-hr) are factually correct, only that a rationale/citation exists at all -- this run's gpt-oss-120b active-parameter figure (5.75B vs. the real ~5.1B) would have slipped through undetected by the assertion set. Given how closely the assertion list tracks the skill's own methodology (Little's Law fan-out language, A:/UNVERIFIED tagging, saturates-first framing), a 16/16 score partly reflects that the assertions were written against this skill's own template rather than being fully adversarial; that doesn't make the pass illegitimate here (the evidence for each is genuinely substantive and JSON-verified), but it means this eval alone can't distinguish 'good sizing' from 'sizing that follows this skill's checklist.'"
+}
