@@ -370,6 +370,15 @@ def profile_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
             quant["method"] = "mxfp4"
             quant["bits"] = 4
 
+    # MoE layer count: explicit "moe" entries in layers_block_type (Nemotron-H), else layers minus leading dense
+    # layers (DeepSeek first_k_dense_replace), else every layer.
+    n_moe_layers = None
+    lbt = c.get("layers_block_type")
+    if isinstance(lbt, list):
+        n_moe_layers = sum(1 for t in lbt if "moe" in str(t).lower()) or None
+    if n_moe_layers is None and layers:
+        n_moe_layers = layers - int(c.get("first_k_dense_replace") or 0)
+
     kv_note = None
     mt = str(c.get("model_type") or cfg.get("model_type") or "")
     if c.get("compress_ratios") or c.get("index_topk") or mt in ("deepseek_v4",):
@@ -400,7 +409,11 @@ def profile_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
         "vocab_size": c.get("vocab_size"),
         "intermediate_size": c.get("intermediate_size"),
         "moe_intermediate_size": c.get("moe_intermediate_size"),
+        "moe_shared_expert_intermediate_size": c.get("moe_shared_expert_intermediate_size"),
+        "moe_latent_size": c.get("moe_latent_size"),
         "num_shared_experts": c.get("n_shared_experts") or c.get("num_shared_experts"),
+        "moe_layers": n_moe_layers,
+        "ffn_factor": 2 if str(c.get("mlp_hidden_act") or c.get("hidden_act") or "").lower() in ("relu2", "relu", "gelu", "gelu_new", "squared_relu") else 3,
         "is_moe": is_moe,
         "num_experts": n_experts if is_moe else None,
         "experts_per_token": experts_per_tok if is_moe else None,
@@ -411,8 +424,9 @@ def profile_from_config(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def estimate_active_params(total_B: float | None, prof: dict[str, Any]) -> float | None:
-    """Rough active-parameter estimate for MoE when not documented: scale expert share by top-k/num_experts.
-    Dense models: active == total. Returns None when it cannot be estimated."""
+    """Rough active-parameter ESTIMATE for MoE when the model card number is not available.
+    Dense models: active == total. Prefer the model card's documented value (catalog field
+    `params_active_B_documented`) whenever it exists — hybrid/latent MoE layouts make this approximate."""
     if total_B is None:
         return None
     if not prof.get("is_moe"):
@@ -424,11 +438,18 @@ def estimate_active_params(total_B: float | None, prof: dict[str, Any]) -> float
     shared = prof.get("num_shared_experts") or 0
     if not (n and k and layers and hidden and inter) or k > n:
         return None
-    # Expert FFN params per expert per layer ≈ 3 * hidden * expert_inter (SwiGLU). Routed experts: n per layer.
-    per_expert_layer = 3 * hidden * inter / 1e9
-    routed_total = per_expert_layer * n * layers
-    non_expert = max(total_B - routed_total - per_expert_layer * shared * layers, 0)
-    return round(min(total_B, non_expert + per_expert_layer * (k + shared) * layers), 2)
+    moe_layers = prof.get("moe_layers") or layers
+    # Expert input width: some hybrids project to a latent dim before the experts (Nemotron-H moe_latent_size).
+    width = prof.get("moe_latent_size") or hidden
+    # SwiGLU-style experts use 3 matrices; relu^2 / gelu style use 2.
+    ffn_factor = prof.get("ffn_factor") or 3
+    per_expert_layer = ffn_factor * width * inter / 1e9
+    shared_inter = prof.get("moe_shared_expert_intermediate_size") or inter
+    per_shared_layer = ffn_factor * hidden * shared_inter / 1e9
+    routed_total = per_expert_layer * n * moe_layers
+    non_expert = max(total_B - routed_total - per_shared_layer * shared * moe_layers, 0)
+    est = non_expert + per_expert_layer * k * moe_layers + per_shared_layer * shared * moe_layers
+    return round(min(est, total_B), 2)
 
 
 def cmd_inspect(a: argparse.Namespace) -> int:
@@ -547,7 +568,8 @@ def cmd_inspect(a: argparse.Namespace) -> int:
     ar = result["architecture"] or {}
     print(f"# {mid}")
     print(f"author: {author}   origin: {result['origin']}   licence: {result['license']}   gated: {result['gated']}   updated: {result['last_modified']}")
-    print(f"params: total {result['params_total_B']} B, active {result['params_active_B']} B   dtypes: {result['safetensors_dtypes']}   tools-in-chat-template: {tools_hint}")
+    act_label = "active" if not (result["architecture"] or {}).get("is_moe") else "active≈ESTIMATE (prefer model-card value)"
+    print(f"params: total {result['params_total_B']} B, {act_label} {result['params_active_B']} B   dtypes: {result['safetensors_dtypes']}   tools-in-chat-template: {tools_hint}")
     if ar:
         print(
             f"arch: {ar.get('model_type')}  layers={ar.get('num_hidden_layers')} heads={ar.get('num_attention_heads')} kv_heads={ar.get('num_key_value_heads')} "

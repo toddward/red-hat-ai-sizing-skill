@@ -48,19 +48,20 @@ DEFAULT_BURST_RESERVE = 1.30  # references/use-case-profiles.md concurrency equa
 # Section 3.1/3.3 says TP efficiency must be measured.  These are explicitly
 # UNVERIFIED sensitivity defaults, ending at the report's 0.85 planning value.
 DEFAULT_TP_EFFICIENCY = {1: 1.00, 2: 0.95, 4: 0.90, 8: 0.85}
+PCIE_TP_EFFICIENCY = {1: 1.00, 2: 0.80, 4: 0.65, 8: 0.50}
 
-# Section 2.1 physical payload fallbacks.  Scales, padding, and unquantised
-# components require a checkpoint profile and are not hidden in these values.
+# Round-3 observed safetensors fallbacks include scales and retained BF16
+# layers (references/node-and-network.md §2).  Exact checkpoint bytes win.
 WEIGHT_BYTES = {
     "fp16": 2.0,
     "bf16": 2.0,
-    "fp8": 1.0,
-    "int8": 1.0,
-    "int4": 0.5,
-    "nvfp4": 4.5 / 8.0,
-    "mxfp4": 4.25 / 8.0,
+    "fp8": 1.05,
+    "int8": 1.05,
+    "int4": 0.56,
+    "nvfp4": 0.58,
+    "mxfp4": 0.56,
 }
-KV_BYTES = {"fp16": 2.0, "fp8": 1.0, "int8": 1.0}
+KV_BYTES = {"fp16": 2.0, "fp8": 1.0}
 
 # Built-in fallback values are dense peaks.  Sources are included per row and
 # repeated in references/sizing-formulas.md.  Vendor sparse figures were halved.
@@ -137,7 +138,7 @@ FALLBACK_GPUS: Dict[str, Dict[str, Any]] = {
 # A: values copied from references/use-case-profiles.md.  Numeric aliases are
 # deliberately explicit so an agent can discover valid names in --help.
 USE_CASES: Dict[str, Dict[str, Any]] = {
-    "internal-chatbot": dict(input_tokens=1000, output_tokens=250, context=8000,
+    "internal-chatbot": dict(input_tokens=1000, output_tokens=250, context=16000,
                               prefix_hit=0.35, ttft_slo_s=2.0, tok_s_per_user=20.0,
                               active_fraction=0.10, requests_per_hour=4.0,
                               residence_s=12.0, calls_per_task=1.0, fanout=1.0),
@@ -145,7 +146,7 @@ USE_CASES: Dict[str, Dict[str, Any]] = {
                 prefix_hit=0.25, ttft_slo_s=3.0, tok_s_per_user=20.0,
                 active_fraction=0.10, requests_per_hour=3.0,
                 residence_s=18.0, calls_per_task=1.0, fanout=1.0),
-    "customer-support": dict(input_tokens=2000, output_tokens=400, context=8000,
+    "customer-support": dict(input_tokens=1000, output_tokens=300, context=8000,
                              prefix_hit=0.55, ttft_slo_s=2.0, tok_s_per_user=20.0,
                              active_fraction=0.15, requests_per_hour=8.0,
                              residence_s=14.75, calls_per_task=1.0, fanout=1.0),
@@ -153,7 +154,7 @@ USE_CASES: Dict[str, Dict[str, Any]] = {
                     prefix_hit=0.50, ttft_slo_s=0.30, tok_s_per_user=50.0,
                     active_fraction=0.25, requests_per_hour=30.0,
                     residence_s=1.56, calls_per_task=1.0, fanout=1.0),
-    "developer-chat": dict(input_tokens=6000, output_tokens=500, context=64000,
+    "developer-chat": dict(input_tokens=6000, output_tokens=500, context=32000,
                            prefix_hit=0.40, ttft_slo_s=2.0, tok_s_per_user=25.0,
                            active_fraction=0.15, requests_per_hour=4.0,
                            residence_s=21.96, calls_per_task=1.0, fanout=1.0),
@@ -168,11 +169,11 @@ USE_CASES: Dict[str, Dict[str, Any]] = {
     "summarization": dict(input_tokens=8000, output_tokens=500, context=64000,
                           prefix_hit=0.50, ttft_slo_s=15.0, tok_s_per_user=1000.0 / 150.0,
                           active_fraction=None, requests_per_hour=None,
-                          residence_s=None, calls_per_task=1.0, fanout=1.0),
+                          residence_s=45.0, calls_per_task=1.0, fanout=1.0),
     "classification": dict(input_tokens=512, output_tokens=16, context=2000,
                            prefix_hit=0.90, ttft_slo_s=0.25, tok_s_per_user=None,
                            active_fraction=None, requests_per_hour=None,
-                           residence_s=None, calls_per_task=1.0, fanout=1.0),
+                           residence_s=2.0, calls_per_task=1.0, fanout=1.0),
     "embeddings": dict(input_tokens=512, output_tokens=0, context=512,
                        prefix_hit=0.0, ttft_slo_s=0.10, tok_s_per_user=None,
                        active_fraction=0.10, requests_per_hour=10.0,
@@ -488,9 +489,23 @@ def users_per_replica(kv_pool_bytes_per_rank: float, kv_bytes_per_request_per_ra
     return max(0, int(math.floor(kv_pool_bytes_per_rank / kv_bytes_per_request_per_rank)))
 
 
-def _tp_efficiency(tp: int, override: Optional[float]) -> float:
+def _tp_over_pcie(gpu: Dict[str, Any], tp: int) -> bool:
+    if tp <= 1 or _number(gpu.get("nvlink_gbps"), 0) > 0:
+        return False
+    key = str(gpu.get("key", "")).upper()
+    form = str(gpu.get("form_factor", "")).upper()
+    vendor = str(gpu.get("vendor", "NVIDIA")).upper()
+    named_pcie_only = any(name in key for name in (
+        "L4-", "L40S", "RTX-PRO", "RTX PRO", "H100-PCIE",
+    ))
+    return named_pcie_only or (vendor == "NVIDIA" and "PCIE" in form)
+
+
+def _tp_efficiency(tp: int, override: Optional[float], pcie: bool = False) -> float:
     if override is not None:
         return override
+    if pcie:
+        return PCIE_TP_EFFICIENCY.get(tp, PCIE_TP_EFFICIENCY[8])
     return DEFAULT_TP_EFFICIENCY.get(tp, DEFAULT_TP_EFFICIENCY[8])
 
 
@@ -547,10 +562,23 @@ def _workload(args: argparse.Namespace) -> Dict[str, Any]:
         user_tps = max(user_tps or 0.0, tpot_tps)
     concurrent_arg = getattr(args, "concurrent", None)
     total_users = getattr(args, "total_users", None)
+    items = getattr(args, "items", None)
+    deadline_hours = getattr(args, "deadline_hours", None)
+    residence_override = getattr(args, "residence_s", None)
     note = None
     raw_concurrent = None
     if concurrent_arg is not None:
         concurrent = int(concurrent_arg)
+        ignored = []
+        if total_users is not None:
+            ignored.append("--total-users")
+        if items is not None or deadline_hours is not None:
+            ignored.append("--items/--deadline-hours")
+        if ignored:
+            note = "--concurrent wins; ignoring %s" % " and ".join(ignored)
+            if not getattr(args, "_concurrency_precedence_noted", False):
+                print("note: %s" % note, file=sys.stderr)
+                setattr(args, "_concurrency_precedence_noted", True)
     elif total_users is not None:
         if not profile or profile.get("active_fraction") is None:
             raise CalculatorError("--total-users requires a use case with a population-to-concurrency default")
@@ -560,8 +588,26 @@ def _workload(args: argparse.Namespace) -> Dict[str, Any]:
         note = ("A: derived with Little's law from total population and embedded use-case defaults; "
                 "raw %.4f, then 1.30 burst reserve => %d. Replace with timestamped telemetry."
                 % (raw_concurrent, concurrent))
+    elif items is not None or deadline_hours is not None or residence_override is not None:
+        if canonical not in ("summarization", "classification", "embeddings"):
+            raise CalculatorError("--items/--deadline-hours requires use case summarization, classification, or embeddings")
+        if items is None or deadline_hours is None:
+            raise CalculatorError("batch sizing requires both --items N and --deadline-hours H")
+        if items <= 0 or deadline_hours <= 0:
+            raise CalculatorError("--items and --deadline-hours must be positive")
+        residence = float(residence_override if residence_override is not None
+                          else profile.get("residence_s") or 0.0)
+        if residence <= 0:
+            raise CalculatorError("batch sizing needs positive --residence-s or a profile residence default")
+        raw_concurrent = float(items) / (float(deadline_hours) * 3600.0) * residence
+        concurrent = max(1, int(math.ceil(raw_concurrent)))
+        note = ("A: batch concurrency = items/(deadline_hours*3600)*residence_s = "
+                "%.6g; ceil => %d (residence %.6g s)" %
+                (raw_concurrent, concurrent, residence))
     else:
-        concurrent = 1
+        raise CalculatorError(
+            "provide --concurrent N, --total-users N with --use-case, or "
+            "--items N --deadline-hours H for a batch use case")
     if concurrent <= 0:
         raise CalculatorError("concurrency must be positive")
     avg_context_arg = getattr(args, "avg_context", None)
@@ -576,6 +622,9 @@ def _workload(args: argparse.Namespace) -> Dict[str, Any]:
         "ttft_slo_s": ttft, "tpot_slo_ms": float(tpot) if tpot is not None else None,
         "tok_s_per_user": user_tps, "concurrent": concurrent,
         "raw_concurrent": raw_concurrent, "concurrency_note": note,
+        "items": items, "deadline_hours": deadline_hours,
+        "residence_s": (float(residence_override) if residence_override is not None
+                        else profile.get("residence_s")),
     }
 
 
@@ -621,7 +670,11 @@ def _inference_point(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, 
     physical_kv_avg_replica = kv_avg_rank * ranks
     memory_fits_one = users_memory >= 1
 
-    tp_eff = _tp_efficiency(tp, args.tp_efficiency)
+    tp_over_pcie = _tp_over_pcie(gpu, tp)
+    tp_eff = _tp_efficiency(tp, args.tp_efficiency, tp_over_pcie)
+    tp_eff_basis = ("explicit --tp-efficiency override" if args.tp_efficiency is not None else
+                    "A: UNVERIFIED PCIe-only TP planning efficiency" if tp_over_pcie else
+                    "A: UNVERIFIED fast-interconnect TP planning efficiency")
     decode_mbu = float(decode_mbu_override if decode_mbu_override is not None else args.decode_mbu)
     decode_mfu = float(args.decode_mfu)
     prefill_mfu = float(args.prefill_mfu)
@@ -788,13 +841,15 @@ def _inference_point(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, 
         "single_stream_min_step_floor_binds": single["min_step_floor_binds"],
         "slo_unattainable_reason": slo_unattainable_reason,
         "tp_efficiency": tp_eff, "decode_mbu": decode_mbu,
+        "tp_over_pcie": tp_over_pcie, "tp_efficiency_basis": tp_eff_basis,
         "decode_mfu": decode_mfu, "prefill_mfu": prefill_mfu,
         "target_util": target_util, "moe_routing_overhead": moe_factor - 1.0,
     }
 
 
 def _inference_fleet(candidate: Dict[str, Any], plan_concurrent: int,
-                     replicas_min: int, gpus_per_node: int) -> Dict[str, Any]:
+                     replicas_min: int, gpus_per_node: int,
+                     ha_mode: str = "replica") -> Dict[str, Any]:
     cap_memory = candidate["users_per_replica_memory"]
     cap_decode = candidate["users_per_replica_decode_slo"]
     cap_prefill = candidate["users_per_replica_prefill_slo"]
@@ -811,20 +866,41 @@ def _inference_fleet(candidate: Dict[str, Any], plan_concurrent: int,
             "replicas_memory": replicas_memory, "replicas_decode": replicas_decode,
             "replicas_prefill": replicas_prefill, "replicas": None, "gpus": None,
             "nodes": None, "binding": "infeasible", "final_batch": 0,
-            "infeasible": infeasible,
+            "normal_replicas": None, "normal_gpus": None, "normal_nodes": None,
+            "failure_capacity": None, "infeasible": infeasible,
         }
+    availability_floor = int(replicas_min) if ha_mode == "replica" else 1
     needs = {
         "memory": replicas_memory or 0, "decode": replicas_decode or 0,
-        "prefill": replicas_prefill or 0, "production_ha": int(replicas_min),
+        "prefill": replicas_prefill or 0,
+        "production_ha" if ha_mode == "replica" else "minimum_one": availability_floor,
     }
-    replicas = max(needs.values())
+    normal_replicas = max(needs.values())
+    normal_gpus = normal_replicas * candidate["gpus_per_replica"]
+    normal_nodes = int(math.ceil(float(normal_gpus) / gpus_per_node))
+    replicas = normal_replicas
+    failure_capacity = None
+    binding = max(needs, key=lambda key: needs[key])
+    if ha_mode == "node":
+        spare_replicas = max(1, gpus_per_node // candidate["gpus_per_replica"])
+        replicas += spare_replicas
+        binding = "node_ha"
+        failure_capacity = {
+            "replicas_with_one_node_down": normal_replicas,
+            "gpus_with_one_node_down": normal_gpus,
+            "nodes_with_one_node_down": normal_nodes,
+            "planned_concurrent_supported": (
+                normal_replicas * candidate["users_per_replica_slo"] >= plan_concurrent),
+        }
     gpus_total = replicas * candidate["gpus_per_replica"]
     return {
         "replicas_memory": replicas_memory, "replicas_decode": replicas_decode,
         "replicas_prefill": replicas_prefill, "replicas": replicas,
         "gpus": gpus_total, "nodes": int(math.ceil(float(gpus_total) / gpus_per_node)),
-        "binding": max(needs, key=lambda key: needs[key]),
-        "final_batch": int(math.ceil(float(plan_concurrent) / replicas)),
+        "binding": binding,
+        "final_batch": int(math.ceil(float(plan_concurrent) / normal_replicas)),
+        "normal_replicas": normal_replicas, "normal_gpus": normal_gpus,
+        "normal_nodes": normal_nodes, "failure_capacity": failure_capacity,
         "infeasible": [],
     }
 
@@ -842,12 +918,15 @@ def choose_tp(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, Any],
         raise CalculatorError("no TP candidate fits the --gpus-per-node domain")
     for tp in options:
         point = _inference_point(model, gpu, workload, weight_precision, kv_precision, tp, pp, args)
-        fleet = _inference_fleet(point, plan_concurrent, args.replicas_min, gpus_per_node)
+        fleet = _inference_fleet(
+            point, plan_concurrent, args.replicas_min, gpus_per_node, args.ha_mode)
         attempts.append({
             "tp": tp, "fits_one_request": point["memory_fits_one_request"],
             "users_per_replica_memory": point["users_per_replica_memory"],
             "users_per_replica_slo": point["users_per_replica_slo"],
             "replicas": fleet["replicas"], "gpus": fleet["gpus"],
+            "tp_over_pcie": point["tp_over_pcie"],
+            "tp_efficiency": point["tp_efficiency"],
             "weights_gb_per_rank": point["weights_gb_per_rank"],
             "usable_kv_pool_gb_per_rank": point["usable_kv_pool_gb_per_rank"],
         })
@@ -871,11 +950,26 @@ def _supports_fp8_kv(gpu: Dict[str, Any]) -> bool:
     return any(name in key for name in (
         "H100", "H200", "H20-", "L4-", "L40S", "RTX-PRO", "RTX PRO",
         "B200", "B300", "GB200", "GB300", "MI300", "MI325", "MI350", "MI355",
+        "GAUDI3",
     ))
 
 
+def _precision_compatibility_warnings(gpu: Dict[str, Any], precision: str) -> List[str]:
+    key = str(gpu.get("key", "")).upper()
+    blackwell = any(name in key for name in (
+        "B200", "B300", "GB200", "GB300", "RTX-PRO-6000",
+    ))
+    warnings: List[str] = []
+    if precision == "nvfp4" and not blackwell:
+        warnings.append("NVFP4 is a Blackwell-only serving format; verify accelerator/backend compatibility")
+    if precision == "int8" and blackwell:
+        warnings.append("INT8 W8A8 is not supported on Blackwell by the referenced RHAII matrix; choose FP8/FP4")
+    return ["%s: %s" % (gpu.get("key", "GPU"), warning) for warning in warnings]
+
+
 def _recommended_vllm_args(workload: Dict[str, Any], tp: int, gpu_mem_util: float,
-                           kv_precision: str, users_per_replica_slo: int) -> str:
+                           kv_precision: str, users_per_replica_slo: int,
+                           gpu: Optional[Dict[str, Any]] = None) -> str:
     max_num_seqs = max(1, int(math.ceil(users_per_replica_slo * 1.2)))
     values = [
         "--max-model-len %d" % workload["context"],
@@ -883,7 +977,8 @@ def _recommended_vllm_args(workload: Dict[str, Any], tp: int, gpu_mem_util: floa
         "--gpu-memory-utilization %.6g" % gpu_mem_util,
     ]
     if kv_precision == "fp8":
-        values.append("--kv-cache-dtype fp8")
+        dtype = "fp8_inc" if gpu and "GAUDI" in str(gpu.get("key", "")).upper() else "fp8"
+        values.append("--kv-cache-dtype %s" % dtype)
     values.extend(["--enable-prefix-caching", "--max-num-seqs %d" % max_num_seqs])
     return " ".join(values)
 
@@ -900,7 +995,8 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
     plan_concurrent = int(math.ceil(workload["concurrent"] * (1.0 + args.headroom)))
     tp, point, attempts = choose_tp(model, gpu, workload, weight_precision, kv_precision,
                                     args.pp, gpus_per_node, plan_concurrent, args)
-    primary_fleet = _inference_fleet(point, plan_concurrent, args.replicas_min, gpus_per_node)
+    primary_fleet = _inference_fleet(
+        point, plan_concurrent, args.replicas_min, gpus_per_node, args.ha_mode)
     cap_memory = point["users_per_replica_memory"]
     cap_decode = point["users_per_replica_decode_slo"]
     cap_prefill = point["users_per_replica_prefill_slo"]
@@ -909,7 +1005,7 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
         alternate = _inference_point(model, gpu, workload, weight_precision, kv_precision,
                                      tp, args.pp, args, decode_mbu_override=mbu)
         alternate_fleet = _inference_fleet(
-            alternate, plan_concurrent, args.replicas_min, gpus_per_node)
+            alternate, plan_concurrent, args.replicas_min, gpus_per_node, args.ha_mode)
         sensitivity["decode_mbu_%.2f" % mbu] = {
             "decode_mbu": mbu,
             "users_per_replica": alternate["users_per_replica_slo"],
@@ -919,20 +1015,21 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
             "slo_unattainable_reason": alternate["slo_unattainable_reason"],
         }
     vllm_args = _recommended_vllm_args(
-        workload, tp, args.gpu_mem_util, kv_precision, point["users_per_replica_slo"])
+        workload, tp, args.gpu_mem_util, kv_precision, point["users_per_replica_slo"], gpu)
     kv_fp8_hint = None
     if kv_precision == "fp16" and _supports_fp8_kv(gpu):
         hint_tp, hint_point, _ = choose_tp(
             model, gpu, workload, weight_precision, "fp8", args.pp,
             gpus_per_node, plan_concurrent, args)
         hint_fleet = _inference_fleet(
-            hint_point, plan_concurrent, args.replicas_min, gpus_per_node)
+            hint_point, plan_concurrent, args.replicas_min, gpus_per_node, args.ha_mode)
         kv_fp8_hint = {
             "kv_precision": "fp8", "tp": hint_tp,
             "users_per_replica": hint_point["users_per_replica_slo"],
             "replicas": hint_fleet["replicas"], "gpus": hint_fleet["gpus"],
             "nodes": hint_fleet["nodes"],
-            "vllm_arg": "--kv-cache-dtype fp8",
+            "vllm_arg": ("--kv-cache-dtype fp8_inc" if "GAUDI" in gpu["key"].upper()
+                         else "--kv-cache-dtype fp8"),
         }
     slo_mark = point["slo_unattainable_reason"]
     point.update({
@@ -945,6 +1042,12 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
         "replicas_decode_slo": primary_fleet["replicas_decode"],
         "replicas_prefill_slo": primary_fleet["replicas_prefill"],
         "replicas_min": args.replicas_min,
+        "ha_mode": args.ha_mode,
+        "replica_floor_effective": args.replicas_min if args.ha_mode == "replica" else 1,
+        "normal_replicas": primary_fleet["normal_replicas"],
+        "normal_gpus": primary_fleet["normal_gpus"],
+        "normal_nodes": primary_fleet["normal_nodes"],
+        "failure_capacity": primary_fleet["failure_capacity"],
         "replicas": primary_fleet["replicas"], "gpus": primary_fleet["gpus"],
         "nodes": primary_fleet["nodes"], "binding_constraint": primary_fleet["binding"],
         "concurrent_per_replica_final": primary_fleet["final_batch"],
@@ -956,6 +1059,7 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
         "sensitivity": sensitivity,
         "recommended_vllm_args": vllm_args,
         "kv_fp8_hint": kv_fp8_hint,
+        "compatibility_warnings": _precision_compatibility_warnings(gpu, weight_precision),
         "assumption_status": "UNVERIFIED throughput factors; benchmark before purchase",
     })
     if args.explain:
@@ -978,10 +1082,17 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
             "prefix hit %.3f affects prefill compute only, not active KV memory" % workload["prefix_hit"],
             "planned concurrency = ceil(%d*(1+%.3f)) = %d" %
             (workload["concurrent"], args.headroom, plan_concurrent),
-            "replicas = max(memory=%s, decode=%s, prefill=%s, HA=%d) = %s" %
+            "normal replicas = max(memory=%s, decode=%s, prefill=%s, replica floor=%d) = %s" %
             (primary_fleet["replicas_memory"], primary_fleet["replicas_decode"],
-             primary_fleet["replicas_prefill"], args.replicas_min, primary_fleet["replicas"]),
+             primary_fleet["replicas_prefill"],
+             args.replicas_min if args.ha_mode == "replica" else 1,
+             primary_fleet["normal_replicas"]),
         ]
+        if args.ha_mode == "node":
+            point["explain"].append(
+                "node HA adds one node's replica capacity: normal %d replicas/%d GPUs, deployed %d/%d" %
+                (primary_fleet["normal_replicas"], primary_fleet["normal_gpus"],
+                 primary_fleet["replicas"], primary_fleet["gpus"]))
         if str(args.tp) == "auto":
             point["explain"].append(
                 "auto TP evaluates every one-request fit and selects the fewest total GPUs (tie: lower TP)")
@@ -1034,7 +1145,7 @@ def calculate_fit(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any
             selected["saturates_first"], "The selected layout reaches its modeled SLO capacity first.")
         recommended_args = _recommended_vllm_args(
             workload, selected["tp"], args.gpu_mem_util, args.kv_precision,
-            selected["slo_breaks_above_concurrency_per_replica"])
+            selected["slo_breaks_above_concurrency_per_replica"], gpu)
     else:
         saturation_reason = "No allowed TP layout fits one maximum-context request on the existing GPUs."
         recommended_args = None
@@ -1048,6 +1159,7 @@ def calculate_fit(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any
         "selected": selected, "what_saturates_first": selected["saturates_first"] if selected else "memory fit",
         "what_saturates_first_reason": saturation_reason,
         "recommended_vllm_args": recommended_args,
+        "compatibility_warnings": _precision_compatibility_warnings(gpu, weight_precision),
         "status": "fits" if selected else "does not fit",
     }
     if args.explain:
@@ -1189,6 +1301,8 @@ def calculate_finetune(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str
         "command": "finetune", "model": model.name, "model_source": model.source,
         "gpu": gpu["key"], "gpu_catalog_source": gpu_catalog_source,
         "method": args.method, "optimizer": args.optimizer,
+        "compatibility_warnings": _precision_compatibility_warnings(
+            gpu, args.weight_precision or model.native_precision),
         "state_bytes_per_trainable_param": train_state_bpp,
         "base_checkpoint_gb": base_checkpoint / GB,
         "adapter_params": int(adapter_params), "adapter_basis": adapter_basis,
@@ -1290,6 +1404,36 @@ def _load_cost_data() -> Optional[Dict[str, Any]]:
         return None
 
 
+def _power_estimate(gpu_key: str, gpus: int, onprem: Dict[str, Any],
+                    gpu: Optional[Dict[str, Any]] = None) -> Tuple[float, str]:
+    rows = onprem.get("node_power_w") or {}
+    full_node = {
+        "H100-80GB": ("dgx-h100-h200-8gpu", 8),
+        "H200-141GB": ("dgx-h100-h200-8gpu", 8),
+        "B200-180GB": ("dgx-b200-8gpu", 8),
+        "B300-288GB": ("dgx-b300-8gpu", 8),
+    }.get(gpu_key)
+    if full_node:
+        row_key, node_gpus = full_node
+        row = rows.get(row_key) or {}
+        if row.get("watts") is not None:
+            watts = float(row["watts"]) * gpus / node_gpus
+            return watts, "references/cost-defaults.json on_prem.node_power_w.%s" % row_key
+    tdp_key = {
+        "L40S-48GB": "l40s-tdp", "L4-24GB": "l4-tdp",
+        "RTX-PRO-6000-96GB": "rtx-pro-6000-tdp", "MI300X-192GB": "mi300x-oam-tdp",
+        "GB200": "gb200-tgp",
+    }.get(gpu_key)
+    tdp_row = (rows.get(tdp_key) or {}) if tdp_key else {}
+    tdp = _number(tdp_row.get("watts"), 0)
+    if not tdp and gpu:
+        tdp = _number(gpu.get("tdp_w"), 0)
+    if tdp:
+        return (gpus * tdp * 1.30,
+                "A: GPU TDP x GPUs x 1.30 host+fans overhead (references/node-and-network.md §1)")
+    return 0.0, "node IT power unavailable; supply a measured or quoted value"
+
+
 def calculate_cost(args: argparse.Namespace) -> Dict[str, Any]:
     data = _load_cost_data()
     if data is None:
@@ -1305,15 +1449,19 @@ def calculate_cost(args: argparse.Namespace) -> Dict[str, Any]:
     onprem = data.get("on_prem") or {}
     purchase = ((onprem.get("gpu_purchase_usd") or {}).get(args.gpu) or {})
     purchase_per_gpu = purchase.get("usd")
+    purchase_source = "references/cost-defaults.json on_prem.gpu_purchase_usd"
+    purchase_note = purchase.get("note") or "purchase price unavailable"
+    if purchase_per_gpu is None:
+        planning = onprem.get("planning_defaults_usd") or {}
+        purchase_per_gpu = (planning.get("per_gpu") or {}).get(args.gpu)
+        if purchase_per_gpu is not None:
+            purchase_source = str(planning.get("source") or "on_prem.planning_defaults_usd")
+            purchase_note = "%s; %s" % (planning.get("status") or "planning-default", purchase_source)
     capex = _number(purchase_per_gpu, 0) * args.gpus
-    power_rows = onprem.get("node_power_w") or {}
-    if args.gpu in ("H100-80GB", "H200-141GB"):
-        node_watts = _number((power_rows.get("dgx-h100-h200-8gpu") or {}).get("watts"), 0) * args.gpus / 8.0
-    elif args.gpu == "B200-180GB":
-        node_watts = _number((power_rows.get("dgx-b200-8gpu") or {}).get("watts"), 0) * args.gpus / 8.0
-    else:
-        key = {"L40S-48GB": "l40s-tdp"}.get(args.gpu)
-        node_watts = _number((power_rows.get(key) or {}).get("watts"), 0) * args.gpus if key else 0
+    gpu_catalog, _, _ = load_gpu_catalog()
+    gpu_row = dict(gpu_catalog.get(args.gpu) or {})
+    gpu_row["key"] = args.gpu
+    node_watts, power_source = _power_estimate(args.gpu, args.gpus, onprem, gpu_row)
     pue = _number(onprem.get("pue_default"), 1.54)
     electricity = _number(onprem.get("electricity_usd_per_kwh_default"), 0.0871)
     power_year = node_watts / 1000.0 * pue * 8760.0 * electricity
@@ -1337,20 +1485,67 @@ def calculate_cost(args: argparse.Namespace) -> Dict[str, Any]:
             "three_year_reserved_monthly_usd": r3_month,
             "crossover_utilization": crossover,
         })
+        if args.tok_s is not None:
+            rows[-1]["usd_per_1m_tokens"] = (
+                args.gpus * rate * 1e6 / (args.tok_s * 3600.0 * args.serve_util))
+    api_cost_day = None
+    self_host_cost_day = None
+    payback_days = None
+    payback_verdict = None
+    api_price_row = None
+    if args.api_price:
+        api_price_row = (data.get("api_prices_per_1m_tokens") or {}).get(args.api_price)
+        if not api_price_row:
+            raise CalculatorError("unknown --api-price %s; available: %s" % (
+                args.api_price, ", ".join(sorted(data.get("api_prices_per_1m_tokens") or {}))))
+        if args.tokens_in_per_day is None or args.tokens_out_per_day is None:
+            raise CalculatorError("--api-price requires --tokens-in-per-day and --tokens-out-per-day")
+        api_cost_day = (args.tokens_in_per_day / 1e6 * _number(api_price_row.get("input"), 0) +
+                        args.tokens_out_per_day / 1e6 * _number(api_price_row.get("output"), 0))
+        if tco_year:
+            self_host_cost_day = tco_year / 365.0
+        elif rows:
+            self_host_cost_day = args.gpus * rows[0]["usd_per_gpu_hour"] * 24.0
+        if self_host_cost_day is not None:
+            daily_savings = api_cost_day - self_host_cost_day
+            if capex and daily_savings > 0:
+                payback_days = capex / daily_savings
+                payback_verdict = "self-hosting payback under the selected planning inputs"
+            else:
+                payback_verdict = "API cheaper or no positive capex payback under the selected inputs"
     result: Dict[str, Any] = {
         "command": "cost", "status": "indicative, %s" % date, "retrieved": date,
         "gpu": args.gpu, "gpus": args.gpus, "hours_per_month": hours,
         "on_demand_uptime_fraction": args.utilization, "cloud": rows,
         "reserved_discount_1yr": d1, "reserved_discount_3yr": d3,
         "on_prem_years": args.years, "on_prem_gpu_capex_usd": capex if capex else None,
+        "on_prem_gpu_purchase_usd_each": purchase_per_gpu,
+        "on_prem_gpu_purchase_source": purchase_source if purchase_per_gpu is not None else None,
+        "node_it_power_w": node_watts if node_watts else None,
+        "node_it_power_source": power_source,
         "on_prem_power_usd_per_year": power_year if node_watts else None,
         "on_prem_tco_usd_per_year": tco_year,
         "on_prem_monthly_usd": tco_year / 12.0 if tco_year else None,
         "on_prem_usd_per_gpu_hour_at_utilization": (
             tco_year / (args.gpus * 8760.0 * args.utilization)
             if tco_year and args.gpus and args.utilization else None),
-        "on_prem_note": (purchase.get("note") or "purchase price unavailable") +
+        "on_prem_note": purchase_note +
                           "; excludes host not represented in GPU price, support, colo, ops, software.",
+        "tok_s": args.tok_s, "serve_util": args.serve_util,
+        "usd_per_1m_tokens": (rows[0].get("usd_per_1m_tokens")
+                              if len(rows) == 1 and args.tok_s is not None else None),
+        "on_prem_usd_per_1m_tokens": (
+            (tco_year / 8760.0) * 1e6 / (args.tok_s * 3600.0 * args.serve_util)
+            if tco_year and args.tok_s is not None else None),
+        "api_price": args.api_price,
+        "api_input_usd_per_1m": api_price_row.get("input") if api_price_row else None,
+        "api_output_usd_per_1m": api_price_row.get("output") if api_price_row else None,
+        "api_price_url": api_price_row.get("url") if api_price_row else None,
+        "tokens_in_per_day": args.tokens_in_per_day,
+        "tokens_out_per_day": args.tokens_out_per_day,
+        "api_cost_per_day": api_cost_day, "self_host_cost_per_day": self_host_cost_day,
+        "payback_days": payback_days, "payback_verdict": payback_verdict,
+        "openshift_subscription": "quote field",
     }
     if args.provider and not rows:
         result["status_detail"] = "no priced row for provider %s" % args.provider
@@ -1366,8 +1561,90 @@ def calculate_cost(args: argparse.Namespace) -> Dict[str, Any]:
             "Reserved monthly = GPUs*OD_rate*(1-discount)*730; bills 24/7.",
             "On-prem annual = GPU capex/years + facility kW*8760*electricity; quote fields default zero.",
             "Crossover u = on-prem annual/(GPUs*8760*cloud rate).",
+            "$ per 1M = system hourly cost*1e6/(tok_s*3600*serve_util).",
+            "API/day = input_M*p_in + output_M*p_out; self-host/day = TCO_year/365 (else OD GPU rate*24).",
         ]
     return result
+
+
+def calculate_host(args: argparse.Namespace, gpu: Dict[str, Any],
+                   gpu_catalog_source: str) -> Dict[str, Any]:
+    if args.gpus <= 0:
+        raise CalculatorError("--gpus must be positive")
+    if args.largest_model_gb is not None and args.largest_model_gb <= 0:
+        raise CalculatorError("--largest-model-gb must be positive")
+    catalog_gpn = _integer(gpu.get("gpus_per_node_default"), 8)
+    minimum_nodes = int(math.ceil(float(args.gpus) / catalog_gpn))
+    nodes = args.nodes if args.nodes is not None else minimum_nodes
+    if nodes <= 0 or nodes < minimum_nodes:
+        raise CalculatorError("--nodes must be positive and provide at least the catalog GPU slots")
+    gpus_per_node = int(math.ceil(float(args.gpus) / nodes))
+    multi_node = (args.multi_node == "yes" if args.multi_node is not None else nodes > 1)
+    memory_gb = _number(gpu.get("memory_gb"), 0)
+
+    ram_per_node = 2.0 * memory_gb * gpus_per_node
+    cpu_floor_per_node = 6 * gpus_per_node
+    cpu_target_low_per_node = 12 * gpus_per_node
+    cpu_target_high_per_node = 16 * gpus_per_node
+    artifact_floor_tb = (2.0 * args.largest_model_gb / 1000.0
+                         if args.largest_model_gb is not None else 0.0)
+    nvme_platform_floor_tb = 4.0 if gpus_per_node >= 8 else max(1.0, 4.0 * gpus_per_node / 8.0)
+    nvme_platform_target_tb = 8.0 if gpus_per_node >= 8 else max(2.0, 8.0 * gpus_per_node / 8.0)
+    nvme_min_per_node = max(artifact_floor_tb, nvme_platform_floor_tb)
+    nvme_target_per_node = max(nvme_min_per_node, nvme_platform_target_tb)
+
+    cost_data = _load_cost_data() or {}
+    onprem = cost_data.get("on_prem") or {}
+    power_per_node, power_basis = _power_estimate(
+        gpu["key"], gpus_per_node, onprem, gpu)
+    if multi_node:
+        nics_per_node = gpus_per_node
+        nic_speed = 400
+        network_basis = (
+            "references/node-and-network.md §3: multi-node TP/PP/P-D/training uses one 400 Gb/s RDMA NIC per GPU")
+    else:
+        nics_per_node = 2
+        nic_speed = 100
+        network_basis = (
+            "references/node-and-network.md §3: single-node replicas need at least two 100 GbE front-end/storage links")
+
+    return {
+        "command": "host", "gpu": gpu["key"], "gpu_catalog_source": gpu_catalog_source,
+        "gpus": args.gpus, "nodes": nodes, "gpus_per_node": gpus_per_node,
+        "largest_model_gb": args.largest_model_gb,
+        "multi_node": multi_node,
+        "host_ram_gb": {
+            "per_node_minimum": ram_per_node, "cluster_minimum": ram_per_node * nodes,
+            "basis": "references/node-and-network.md §1: host RAM >=2x total GPU memory",
+        },
+        "cpu_physical_cores": {
+            "per_node_floor": cpu_floor_per_node,
+            "per_node_target_low": cpu_target_low_per_node,
+            "per_node_target_high": cpu_target_high_per_node,
+            "cluster_floor": cpu_floor_per_node * nodes,
+            "cluster_target_low": cpu_target_low_per_node * nodes,
+            "cluster_target_high": cpu_target_high_per_node * nodes,
+            "basis": "references/node-and-network.md §1: floor 6 and target 12-16 physical cores/GPU",
+        },
+        "local_nvme_tb": {
+            "per_node_minimum": nvme_min_per_node,
+            "per_node_target": nvme_target_per_node,
+            "cluster_minimum": nvme_min_per_node * nodes,
+            "cluster_target": nvme_target_per_node * nodes,
+            "basis": ("references/node-and-network.md §1: >=2x largest model artifact; "
+                      "4-8 TB usable on an 8-GPU node"),
+        },
+        "network": {
+            "nics_per_node": nics_per_node, "nics_cluster": nics_per_node * nodes,
+            "gbps_per_nic": nic_speed, "rdma_required": multi_node,
+            "basis": network_basis,
+        },
+        "node_it_power_w": {
+            "per_node": power_per_node if power_per_node else None,
+            "cluster": power_per_node * nodes if power_per_node else None,
+            "basis": power_basis,
+        },
+    }
 
 
 def calculate_gpus(args: argparse.Namespace, catalog: Dict[str, Dict[str, Any]],
@@ -1497,7 +1774,7 @@ def _add_gpu_args(parser: argparse.ArgumentParser, compare: bool = False) -> Non
     if compare:
         parser.add_argument("--compare-gpus", help="Comma-separated GPU keys for the same workload.")
     parser.add_argument("--gpus-per-node", type=int,
-                        help="TP domain/node width; default 8, or 4 for L40S/L4/RTX Pro.")
+                        help="TP domain/node width; default comes from gpu-catalog.json for the selected GPU.")
 
 
 def _add_precision_args(parser: argparse.ArgumentParser, include_kv: bool = True) -> None:
@@ -1514,6 +1791,8 @@ def _add_parallel_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--pp", type=int, default=1, help="Pipeline parallel degree (default 1).")
     parser.add_argument("--replicas-min", type=int, default=DEFAULT_REPLICAS_MIN,
                         help="Production HA floor (default 2; set 1 for non-HA experiments).")
+    parser.add_argument("--ha-mode", choices=("none", "replica", "node"), default="replica",
+                        help="HA policy: none, replica floor (default), or one-node failure spare.")
     parser.add_argument("--headroom", type=float, default=DEFAULT_HEADROOM,
                         help="Concurrency reserve added before replica rounding (default 0.20).")
     parser.add_argument("--gpu-mem-util", type=float, default=DEFAULT_GPU_MEM_UTIL,
@@ -1525,6 +1804,12 @@ def _add_workload_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--concurrent", type=int, help="Peak in-flight model requests.")
     parser.add_argument("--total-users", type=int,
                         help="Derive concurrency with embedded Little's-law use-case defaults.")
+    parser.add_argument("--items", type=int,
+                        help="Batch item count; use with --deadline-hours and a batch use case.")
+    parser.add_argument("--deadline-hours", type=float,
+                        help="Batch completion deadline used with --items.")
+    parser.add_argument("--residence-s", type=float,
+                        help="Batch item residence time override; profile defaults include summarization=45s, classification=2s.")
     parser.add_argument("--input-tokens", type=int, help="Input tokens/model call.")
     parser.add_argument("--output-tokens", type=int, help="Generated tokens/model call.")
     parser.add_argument("--context", type=int, help="Maximum served resident context; must cover ISL+OSL.")
@@ -1609,8 +1894,24 @@ def build_parser() -> argparse.ArgumentParser:
     cost.add_argument("--hours-per-month", type=float)
     cost.add_argument("--provider", help="Provider key; omit to show all priced providers.")
     cost.add_argument("--utilization", type=float, default=1.0, help="OD uptime and owned billed-work fraction.")
+    cost.add_argument("--tok-s", type=float, help="Measured system tokens/s for $/1M-token output.")
+    cost.add_argument("--serve-util", type=float, default=0.7,
+                      help="Batching/service utilization used with --tok-s (default 0.7).")
+    cost.add_argument("--api-price", help="Key from cost-defaults.json api_prices_per_1m_tokens.")
+    cost.add_argument("--tokens-in-per-day", type=float)
+    cost.add_argument("--tokens-out-per-day", type=float)
     cost.add_argument("--years", type=int, choices=(3, 5), default=5)
     _add_output_args(cost)
+
+    host = sub.add_parser("host", help="Size host RAM, CPU, NVMe, NICs, and node IT power for a GPU fleet.")
+    host.add_argument("--gpu", required=True, help="GPU catalog key.")
+    host.add_argument("--gpus", type=int, required=True, help="Total physical GPUs.")
+    host.add_argument("--nodes", type=int, help="Physical host count; default ceil(GPUs/catalog GPUs per node).")
+    host.add_argument("--largest-model-gb", type=float,
+                      help="Largest model artifact in decimal GB for the 2x local-cache floor.")
+    host.add_argument("--multi-node", choices=("yes", "no"),
+                      help="Whether the workload spans nodes; default yes when inferred nodes >1.")
+    _add_output_args(host)
 
     gpus = sub.add_parser("gpus", help="List external or built-in GPU catalog rows and dense peaks.")
     _add_output_args(gpus)
@@ -1634,6 +1935,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.command == "cost":
             if args.gpus <= 0 or not 0 < args.utilization <= 1:
                 raise CalculatorError("--gpus must be positive and --utilization must be in (0,1]")
+            if not 0 < args.serve_util <= 1 or (args.tok_s is not None and args.tok_s <= 0):
+                raise CalculatorError("--serve-util must be in (0,1] and --tok-s must be positive")
+            if ((args.tokens_in_per_day is not None or args.tokens_out_per_day is not None) and
+                    not args.api_price):
+                raise CalculatorError("daily token inputs require --api-price")
+            if ((args.tokens_in_per_day is not None and args.tokens_in_per_day < 0) or
+                    (args.tokens_out_per_day is not None and args.tokens_out_per_day < 0)):
+                raise CalculatorError("daily token inputs cannot be negative")
             result = calculate_cost(args)
         else:
             catalog, catalog_source, fallback = load_gpu_catalog()
@@ -1642,6 +1951,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                       file=sys.stderr)
             if args.command == "gpus":
                 result = calculate_gpus(args, catalog, catalog_source)
+            elif args.command == "host":
+                result = calculate_host(args, get_gpu(args.gpu, catalog), catalog_source)
             elif args.command == "embed":
                 model = resolve_model(args, allow_architectureless=True)
                 gpu = get_gpu(args.gpu, catalog)
@@ -1665,6 +1976,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     result = calculate_finetune(args, model, get_gpu(args.gpu, catalog), catalog_source)
                 else:
                     raise CalculatorError("unknown command: %s" % args.command)
+        warning_results = result.get("comparisons", [result])
+        seen_warnings = set()
+        for warning_result in warning_results:
+            for warning in warning_result.get("compatibility_warnings") or []:
+                if warning not in seen_warnings:
+                    print("warning: %s" % warning, file=sys.stderr)
+                    seen_warnings.add(warning)
         print(render(result, args.format))
         return 0
     except CalculatorError as exc:

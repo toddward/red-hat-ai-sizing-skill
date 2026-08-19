@@ -101,6 +101,7 @@ class RoundOneFixTests(unittest.TestCase):
             "fit", "--model", "ibm-granite/granite-4.1-8b", "--gpu", "L40S-48GB",
             "--gpus", "4", "--context", "16384", "--input-tokens", "6000",
             "--output-tokens", "300", "--tok-s-per-user", "20", "--ttft-slo-s", "3",
+            "--concurrent", "1",
         ])
         result = size.calculate_fit(
             args, size.resolve_model(args),
@@ -216,7 +217,7 @@ class RoundTwoFixTests(unittest.TestCase):
         self.assertEqual(result["gpus"], 8)
         attempts = {row["tp"]: row for row in result["tp_attempts"]}
         self.assertEqual(set(attempts), {1, 2, 4, 8})
-        self.assertEqual(attempts[1]["gpus"], 11)
+        self.assertEqual(attempts[1]["gpus"], 12)
         self.assertEqual(attempts[2]["gpus"], 8)
         self.assertEqual(attempts[4]["gpus"], 8)
         for row in attempts.values():
@@ -273,6 +274,7 @@ class RoundTwoFixTests(unittest.TestCase):
             "fit", "--model", "ibm-granite/granite-4.1-8b", "--gpu", "L40S-48GB",
             "--gpus", "4", "--context", "16384", "--input-tokens", "6000",
             "--output-tokens", "300", "--tok-s-per-user", "20", "--ttft-slo-s", "3",
+            "--concurrent", "1",
         ])
         result = size.calculate_fit(
             args, size.resolve_model(args),
@@ -281,6 +283,130 @@ class RoundTwoFixTests(unittest.TestCase):
         self.assertIn("--tensor-parallel-size 1", result["recommended_vllm_args"])
         self.assertEqual(result["what_saturates_first"], "decode")
         self.assertIn("decode throughput", result["what_saturates_first_reason"])
+
+
+class RoundThreeConsistencyTests(unittest.TestCase):
+    def test_1_requires_demand_and_concurrent_wins_with_note(self):
+        base = [
+            "inference", "--params-b", "1", "--layers", "8",
+            "--attention-heads", "8", "--kv-heads", "2", "--head-dim", "64",
+        ]
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            rc = size.main(base)
+        self.assertEqual(rc, 2)
+        self.assertIn("provide --concurrent", stderr.getvalue())
+
+        args = size.build_parser().parse_args(
+            base + ["--use-case", "chat", "--concurrent", "3", "--total-users", "100"])
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            workload = size._workload(args)
+        self.assertEqual(workload["concurrent"], 3)
+        self.assertIn("--concurrent wins", stderr.getvalue())
+
+    def test_2_batch_items_deadline_and_residence_defaults(self):
+        parser = size.build_parser()
+        args = parser.parse_args([
+            "inference", "--params-b", "1", "--layers", "8",
+            "--attention-heads", "8", "--kv-heads", "2", "--head-dim", "64",
+            "--use-case", "summarization", "--items", "10000", "--deadline-hours", "2",
+        ])
+        workload = size._workload(args)
+        self.assertEqual(workload["residence_s"], 45)
+        self.assertAlmostEqual(workload["raw_concurrent"], 62.5)
+        self.assertEqual(workload["concurrent"], 63)
+
+        args = parser.parse_args([
+            "inference", "--params-b", "1", "--layers", "8",
+            "--attention-heads", "8", "--kv-heads", "2", "--head-dim", "64",
+            "--use-case", "classification", "--items", "1000", "--deadline-hours", "1",
+        ])
+        self.assertEqual(size._workload(args)["residence_s"], 2)
+
+    def test_3_pcie_tp_uses_interconnect_penalty(self):
+        args = size.build_parser().parse_args([
+            "inference", "--params-b", "8", "--layers", "32",
+            "--attention-heads", "32", "--kv-heads", "8", "--head-dim", "128",
+            "--gpu", "L40S-48GB", "--tp", "2", "--concurrent", "4",
+            "--input-tokens", "1000", "--output-tokens", "250", "--context", "4096",
+        ])
+        result = size.calculate_inference(
+            args, size.resolve_model(args),
+            size.get_gpu("L40S-48GB", size.FALLBACK_GPUS), "test fallback")
+        self.assertTrue(result["tp_over_pcie"])
+        self.assertEqual(result["tp_efficiency"], 0.80)
+        self.assertIn("PCIe-only", result["tp_efficiency_basis"])
+
+    def test_4_physical_weight_payload_constants(self):
+        expected = {"fp8": 1.05, "int8": 1.05, "int4": 0.56,
+                    "mxfp4": 0.56, "nvfp4": 0.58}
+        for precision, value in expected.items():
+            self.assertEqual(size.precision_bytes(precision), value)
+
+    def test_5_reviewed_use_case_defaults(self):
+        self.assertEqual(size.USE_CASES["internal-chatbot"]["context"], 16000)
+        self.assertEqual(size.USE_CASES["developer-chat"]["context"], 32000)
+        self.assertEqual(size.USE_CASES["customer-support"]["input_tokens"], 1000)
+        self.assertEqual(size.USE_CASES["customer-support"]["output_tokens"], 300)
+        self.assertEqual(size.USE_CASES["summarization"]["residence_s"], 45)
+
+    def test_6_cost_planning_power_tokens_api_and_quote_fields(self):
+        args = size.build_parser().parse_args([
+            "cost", "--gpu", "H200-141GB", "--gpus", "8", "--tok-s", "10000",
+            "--api-price", "openai/gpt-5.6-sol", "--tokens-in-per-day", "1000000000",
+            "--tokens-out-per-day", "200000000",
+        ])
+        result = size.calculate_cost(args)
+        self.assertEqual(result["on_prem_gpu_purchase_usd_each"], 32000)
+        self.assertIn("planning defaults", result["on_prem_gpu_purchase_source"])
+        self.assertEqual(result["node_it_power_w"], 10200)
+        self.assertGreater(result["on_prem_usd_per_1m_tokens"], 0)
+        self.assertGreater(result["api_cost_per_day"], result["self_host_cost_per_day"])
+        self.assertGreater(result["payback_days"], 0)
+        self.assertEqual(result["openshift_subscription"], "quote field")
+
+    def test_7_host_bom_sample(self):
+        args = size.build_parser().parse_args([
+            "host", "--gpu", "H100-80GB", "--gpus", "16",
+        ])
+        catalog, source, _ = size.load_gpu_catalog()
+        result = size.calculate_host(args, size.get_gpu("H100-80GB", catalog), source)
+        self.assertEqual(result["nodes"], 2)
+        self.assertEqual(result["host_ram_gb"]["per_node_minimum"], 1280)
+        self.assertEqual(result["cpu_physical_cores"]["per_node_floor"], 48)
+        self.assertEqual(result["local_nvme_tb"]["per_node_minimum"], 4)
+        self.assertEqual(result["network"]["nics_cluster"], 16)
+        self.assertEqual(result["node_it_power_w"]["per_node"], 10200)
+
+    def test_8_node_ha_adds_failure_domain_capacity(self):
+        args = size.build_parser().parse_args([
+            "inference", "--params-b", "8", "--layers", "32",
+            "--attention-heads", "32", "--kv-heads", "8", "--head-dim", "128",
+            "--gpu", "H100-80GB", "--concurrent", "10", "--input-tokens", "1000",
+            "--output-tokens", "250", "--context", "4096", "--ha-mode", "node",
+        ])
+        result = size.calculate_inference(
+            args, size.resolve_model(args),
+            size.get_gpu("H100-80GB", size.FALLBACK_GPUS), "test fallback")
+        self.assertEqual(result["ha_mode"], "node")
+        self.assertGreater(result["gpus"], result["normal_gpus"])
+        self.assertEqual(result["failure_capacity"]["gpus_with_one_node_down"],
+                         result["normal_gpus"])
+        self.assertTrue(result["failure_capacity"]["planned_concurrent_supported"])
+
+    def test_9_kv_int8_removed_and_weight_compatibility_warned(self):
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            size.build_parser().parse_args([
+                "inference", "--params-b", "1", "--layers", "8",
+                "--attention-heads", "8", "--kv-heads", "2", "--head-dim", "64",
+                "--concurrent", "1", "--kv-precision", "int8",
+            ])
+        h100 = size.get_gpu("H100-80GB", size.FALLBACK_GPUS)
+        b200 = size.get_gpu("B200-180GB", size.FALLBACK_GPUS)
+        self.assertIn("Blackwell-only", size._precision_compatibility_warnings(h100, "nvfp4")[0])
+        self.assertIn("not supported on Blackwell", size._precision_compatibility_warnings(b200, "int8")[0])
 
 
 class CLISmokeTests(unittest.TestCase):
@@ -298,7 +424,7 @@ class CLISmokeTests(unittest.TestCase):
             "--attention-heads", "32", "--kv-heads", "8", "--head-dim", "128",
             "--hidden-size", "4096", "--intermediate-size", "14336",
             "--gpu", "H100-80GB", "--gpus", "2", "--input-tokens", "1000",
-            "--output-tokens", "250", "--context", "4096", "--explain",
+            "--output-tokens", "250", "--context", "4096", "--concurrent", "1", "--explain",
         ],
         "finetune": [
             "finetune", "--params-b", "8", "--layers", "32",
@@ -318,6 +444,7 @@ class CLISmokeTests(unittest.TestCase):
             "--provider", "lambda", "--utilization", "0.6", "--years", "5",
             "--explain",
         ],
+        "host": ["host", "--gpu", "H100-80GB", "--gpus", "16", "--explain"],
         "gpus": ["gpus", "--explain"],
     }
 

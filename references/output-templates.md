@@ -32,6 +32,8 @@ Keep to one or two pages; lead with deployable hardware, then prove the peak env
 
 ## 3. Concurrency envelope at peak — Report humans, arrivals, sequences, latency, and throughput together.
 
+Reserves included: the calculator GPU count includes the `1.30` burst reserve and `0.20` headroom; it excludes rolling-update `+100%` and N+1 node capacity.
+
 | Metric | Normal peak | Failure | SLO | Provenance |
 |---|---:|---:|---:|---|
 | Total / peak-active users; arrivals | <n / n; req/s> | <...> | <...> | <...> |
@@ -76,7 +78,7 @@ Keep to one or two pages; lead with deployable hardware, then prove the peak env
 Use this as the auditable design and calculation trail behind the Quick Reference.
 
 ```markdown
-# <engagement> — Right-Sizing Report
+# <engagement>-sizing-report.md
 
 ## 1. Executive decision — State recommendation, alternate, delivered envelope, boundary, and top risk.
 
@@ -154,9 +156,9 @@ Fine-tuning: <parameters, gradients, optimizer, activations, batch/accumulation,
 
 ## 10. Growth path — Tie `12/24/36`-month demand to triggers and topology-safe increments.
 
-| Horizon / trigger | Demand | Capacity action | Rack/power/network/storage impact | Lead time |
+| Horizon / trigger | Demand | Capacity action | Rack/power/network/storage impact | Lead time / availability status |
 |---|---:|---|---|---|
-| Now / 12 / 24 / 36 months | <...> | <...> | <...> | <...> |
+| Now / 12 / 24 / 36 months | <...> | <...> | <...> | <quote lead time / catalog status> |
 
 ## 11. Cost (indicative) — Keep prices `UNVERIFIED` until region, date, contract, support, power, and utilization are attached.
 

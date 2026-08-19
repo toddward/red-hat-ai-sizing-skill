@@ -23,7 +23,7 @@ C_mix_mo  = n_base × r_rsv × 730 + n_burst × r_od × hours_burst
 r_gpu_hr  = r_instance_hr / gpus_per_instance
 ```
 
-Reserved override: use the provider table when you have it (GCP CUD, Azure reservation÷hours, AWS RI). Else sliders **−30% / 1-yr**, **−50% / 3-yr** (gpu.calc). Spot is not reserved — eviction risk; AWS p5 snapshot −63%, GCP GPU-class ~−40%, CoreWeave H100 −60%, Azure ND-H100 ~−82% (Vantage). Capacity Blocks (AWS H100 $5.191/GPU-hr us-east-1) are the hyperscaler burst SKU.
+Reserved override: use the provider table when you have it (GCP CUD, Azure reservation÷hours, AWS RI). Else sliders **−30% / 1-yr**, **−50% / 3-yr** ([gpu.calc](https://nb-qbits.github.io/gpu-calc/)). Spot is not reserved — eviction risk. Snapshot 2026-08-19: AWS p5 −63% (20.5863/55.04) [DoiT](https://www.doit.com/compute/compute/aws/us-east-1/p5.48xlarge); GCP A3 High −40% (53.0936/88.49) [GCP](https://cloud.google.com/products/compute/pricing/accelerator-optimized); CoreWeave H100 −60% (19.71/49.24) [CoreWeave](https://www.coreweave.com/pricing); Azure ND-H100 −82% (18.17/98.32) [Vantage](https://instances.vantage.sh/azure/vm/nd96isrh100-v5). Capacity Blocks (AWS H100 $5.191/GPU-hr us-east-1) are the hyperscaler burst SKU.
 
 ## On-prem TCO (always-on power)
 
@@ -38,9 +38,9 @@ TCO_mo   = TCO_yr / 12
 TCO_gpu_hr(u) = TCO_yr / (n_GPU × 8760 × u)
 ```
 
-Defaults: `PUE=1.54`, `elec=0.0871` (US industrial May 2026). `P_IT`: **10.2 kW** (DGX H100/H200 8-GPU), **14.3 kW** (DGX B200). GPU TDP: H100/H200 SXM 700 W, L40S 350 W, B200 TGP 1200 W. `Support_yr = node_usd × support_frac` and `Colo_yr = P_IT_kW × colo_usd_per_kw_mo × 12` — **default 0** (no first-party %). Do not invent idle watts.
+Defaults: `PUE=1.54`, `elec=0.0871` (US industrial May 2026). `P_IT`: **10.2 kW** (DGX H100/H200 8-GPU), **14.3 kW** (DGX B200), **14.5 kW** (DGX B300). GPU TDP: H100/H200 SXM 700 W, L40S 350 W, L4 72 W, RTX PRO 6000 600 W, MI300X OAM 750 W, **B200 TGP 1000 W** ([Blackwell datasheet](https://www.primeline-solutions.com/media/categories/server/nach-gpu/nvidia-hgx-h200/nvidia-blackwell-b200-datasheet.pdf)). **1200 W = GB200 Superchip / HGX B300**, not B200. `Support_yr` / `Colo_yr` — **default 0**. Do not invent idle watts.
 
-Planning GPU capex default **$25k/GPU** (gpu.calc, not NVIDIA MSRP). 8×H100 node street **$250k–$350k** (secondary); worked example uses **$300k** midpoint. Residual value $0.
+Calculator on-prem capex: `planning_defaults_usd` (**$25k/H100**, 8-GPU → **$200k**) from [gpu.calc](https://nb-qbits.github.io/gpu-calc/) — not NVIDIA list. Street 8×H100 **$250k–$350k** ([slyd](https://slyd.com/resources/server-comparison)). Residual $0. Always say which capex you used.
 
 ## Tokens and API payback
 
@@ -51,7 +51,7 @@ Host_day = n_GPU × r_hr × 24                         # or TCO_yr/365
 Payback_days = Capex / (API_day − Host_day)          # only if Save>0; else “API cheaper”
 ```
 
-NVIDIA FAQ (InferenceX Apr 2026): H100 ~$0.09/1M tok (GPT-OSS-120B, vLLM, 66 TPS/user); B200 ~$0.02/1M. Hosted gpt-oss-120B is $0.15/$0.60 (Together/Fireworks/Groq) — payback vs **that**, not vs gpt-5.x.
+NVIDIA H100 FAQ citing InferenceX Apr 2026: H100 ~$0.09/1M tok (GPT-OSS-120B, vLLM, 66 TPS/user); B200 ~$0.02/1M ([H100 page](https://www.nvidia.com/en-us/data-center/h100/), [InferenceX](https://inferencex.semianalysis.com/)). Hosted gpt-oss-120B is $0.15/$0.60 (Together/Fireworks/Groq) — payback vs **that**, not vs gpt-5.x.
 
 ## Crossover and hybrid
 
@@ -74,21 +74,26 @@ Reserved cloud bills 24/7 → `u*` rises (harder for on-prem to win at low util)
 
 ## Worked example — 8× H100 (indicative, 2026-08-19)
 
-Inputs: node $300k (mid $250–350k), 5 yr, P_IT 10.2 kW, PUE 1.54, elec $0.0871/kWh, support/colo/ops/SW = $0.
+Same power both rows: P_IT 10.2 kW, PUE 1.54, elec $0.0871 → `Power_yr=$12,026`. Support/colo/ops/SW = $0. 5-yr amort. **Two capex bases — do not mix:**
 
-`Capex_yr=$60,000` · `Power_yr=10.2×1.54×8760×0.0871=$12,026` · `TCO_yr=$72,026` · `TCO_mo=$6,002`.
+| Capex basis | node $ | Capex_yr | TCO_yr | TCO_mo | $/GPU-hr 30/60/90% |
+|---|---:|---:|---:|---:|---|
+| **Calculator default** (`planning_defaults_usd` $25k×8) | 200000 | 40000 | **52026** | 4336 | **2.47 / 1.24 / 0.82** |
+| Street midpoint ([slyd](https://slyd.com/resources/server-comparison) $250–350k) | 300000 | 60000 | **72026** | 6002 | **3.43 / 1.71 / 1.14** |
 
-| u | GPU-h/yr | $/GPU-hr | vs AWS OD $6.88 | vs Lambda $3.99 | vs Nebius $3.85 |
-|---|---:|---:|---|---|---|
-| 30% | 21024 | **3.43** | on-prem | cloud | cloud |
-| 60% | 42048 | **1.71** | on-prem | on-prem | on-prem |
-| 90% | 63072 | **1.14** | on-prem | on-prem | on-prem |
+`u* = TCO_yr / (8 × 8760 × r)` (capex+power only):
 
-`u*` (capex+power only): Azure ND $12.29 **8%** · GCP A3 High $11.06 **9%** · AWS p5 $6.88 **15%** · CoreWeave $6.16 **17%** · Lambda $3.99 **26%** · Nebius $3.85 **27%** · RunPod Secure SXM $3.29 **31%**.
+| r $/GPU-hr | $200k node (size.py) | $300k street |
+|---|---:|---:|
+| Azure ND $12.29 | **6.0%** | 8% |
+| GCP A3 High $11.06 | **6.7%** | 9% |
+| AWS p5 $6.88 | **10.8%** | 15% |
+| CoreWeave $6.16 | **12.1%** | 17% |
+| Lambda $3.99 | **18.6%** | 26% |
+| Nebius $3.85 | **19.3%** | 27% |
+| RunPod Secure SXM $3.29 | **22.6%** | 31% |
 
-3-yr amort same node: TCO_yr=$112,026 → **$5.33 / $2.66 / $1.78** per GPU-hr at 30/60/90%. AWS 3-yr RI $23.777/8=**$2.97**/GPU-hr beats on-prem at 30%, loses at 90%. `months*` vs AWS OD ≈ **7.6 mo** of continuous 100% OD; vs Lambda ≈ **14 mo**.
-
-Do not ship the UNVERIFIED 12% support + $150/kW colo overlay as a default.
+`months*` vs AWS OD: **5.1 mo** ($200k) / **7.6 mo** ($300k). Vs Lambda: **9.0 / 14 mo**. 3-yr amort $200k: TCO_yr=$78,693 → $3.74/$1.87/$1.25 at 30/60/90%. AWS 3-yr RI $2.97/GPU-hr beats $200k-5yr at 30%, loses at 90%. `size.py cost` uses **$200k**. Do not ship UNVERIFIED 12% support + $150/kW colo as a default.
 
 ## OpenShift / Red Hat (no invented $)
 
@@ -96,8 +101,8 @@ Self-managed: **core-pair** (2 physical cores or 4 vCPU) or **bare-metal node**;
 
 ## Networking / fabric
 
-NVLink is in the HGX/DGX node price. Add scale-out fabric only for **cross-node** TP/PP, llm-d prefill/decode split, or training sync. Skip IB/RoCE for single-node TP≤8. NVIDIA publishes no $. Secondary 64-GPU NDR build ~$7.7k/GPU; default `fabric_usd_per_gpu=0` (single node). CoreWeave 400G DX is **$50k/mo** (connect, not fabric capex).
+NVLink is in the HGX/DGX node price. Add scale-out fabric only for **cross-node** TP/PP, llm-d prefill/decode split, or training sync. Skip IB/RoCE for single-node TP≤8. NVIDIA publishes no $. Secondary 64-GPU NDR build ~$7.7k/GPU ([Spheron](https://www.spheron.network/blog/gpu-networking-infiniband-roce-spectrum-x-guide/)); default `fabric_usd_per_gpu=0` (single node). CoreWeave 400G DX is **$50k/mo** (connect, not fabric capex).
 
 ## Sources
 
-https://cloud.google.com/products/compute/pricing/accelerator-optimized · https://prices.azure.com/api/retail/prices · https://aws.amazon.com/ec2/capacityblocks/pricing/ · https://aws.amazon.com/savingsplans/compute-pricing/ · https://www.doit.com/compute/compute/aws/us-east-1/p5.48xlarge · https://instances.vantage.sh/aws/ec2/p5.48xlarge · https://www.coreweave.com/pricing · https://lambda.ai/pricing · https://docs.nebius.com/compute/resources/pricing · https://www.crusoe.ai/cloud/pricing · https://www.runpod.io/pricing · https://fireworks.ai/pricing · https://www.together.ai/pricing · https://developers.openai.com/api/docs/pricing · https://claude.com/pricing · https://ai.google.dev/gemini-api/docs/pricing · https://docs.fireworks.ai/serverless/pricing · https://console.groq.com/docs/models · https://www.nvidia.com/en-us/data-center/h100/ · https://www.nvidia.com/en-us/data-center/h200/ · https://www.nvidia.com/en-us/data-center/l40s/ · https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html · https://www.nvidia.com/en-us/data-center/dgx-b200/ · https://www.eia.gov/electricity/monthly/update/end-use.php · https://datacenters.google/efficiency/ · https://nb-qbits.github.io/gpu-calc/ · https://www.redhat.com/en/technologies/cloud-computing/openshift/pricing · https://www.redhat.com/en/resources/self-managed-openshift-subscription-guide · https://www.oracle.com/cloud/compute/gpu/ · https://www.nvidia.com/en-us/networking/quantum2/
+https://cloud.google.com/products/compute/pricing/accelerator-optimized · https://prices.azure.com/api/retail/prices · https://aws.amazon.com/ec2/capacityblocks/pricing/ · https://aws.amazon.com/savingsplans/compute-pricing/ · https://www.doit.com/compute/compute/aws/us-east-1/p5.48xlarge · https://instances.vantage.sh/aws/ec2/p5.48xlarge · https://www.coreweave.com/pricing · https://lambda.ai/pricing · https://docs.nebius.com/compute/resources/pricing · https://www.crusoe.ai/cloud/pricing · https://www.runpod.io/pricing · https://fireworks.ai/pricing · https://www.together.ai/pricing · https://developers.openai.com/api/docs/pricing · https://claude.com/pricing · https://ai.google.dev/gemini-api/docs/pricing · https://docs.fireworks.ai/serverless/pricing · https://console.groq.com/docs/models · https://www.nvidia.com/en-us/data-center/h100/ · https://inferencex.semianalysis.com/ · https://www.nvidia.com/en-us/data-center/h200/ · https://www.nvidia.com/en-us/data-center/l40s/ · https://www.nvidia.com/en-us/data-center/l4/ · https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/ · https://www.primeline-solutions.com/media/categories/server/nach-gpu/nvidia-hgx-h200/nvidia-blackwell-b200-datasheet.pdf · https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html · https://www.nvidia.com/en-us/data-center/dgx-b200/ · https://docs.nvidia.com/dgx/dgxb300-user-guide/dgxb300-user-guide.pdf · https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-platform-data-sheet.pdf · https://www.eia.gov/electricity/monthly/update/end-use.php · https://datacenters.google/efficiency/ · https://nb-qbits.github.io/gpu-calc/ · https://slyd.com/resources/server-comparison · https://www.spheron.network/blog/gpu-networking-infiniband-roce-spectrum-x-guide/ · https://instances.vantage.sh/azure/vm/nd96isrh100-v5 · https://www.redhat.com/en/technologies/cloud-computing/openshift/pricing · https://www.redhat.com/en/resources/self-managed-openshift-subscription-guide · https://www.oracle.com/cloud/compute/gpu/ · https://www.nvidia.com/en-us/networking/quantum2/

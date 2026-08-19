@@ -20,7 +20,7 @@ Distilled from `research/01-gpu-hardware-catalog.md` (all sources retrieved 2026
 | NVIDIA | L40S | PCIe Gen4 x16 dual-slot | 48 (GDDR6 ECC) | 0.864 | 362 | 733 | n/a | 350 | PCIe Gen4 64 GB/s; no NVLink | none | shipping (g6e, OCI L40S.4) | ≈7.6k reseller (market ≈9.5k); UNVERIFIED as list |
 | NVIDIA | RTX PRO 6000 Blackwell Server Ed. | PCIe Gen5 x16 dual-slot air / 1-slot liquid | 96 (GDDR7 ECC) | 1.597 | 500 (inferred = ½ of "1 PFLOP") | 1,000 (inferred) | 2,000 (4,000) | up to 600 | PCIe Gen5 128 GB/s P2P; no NVLink | MIG 4 | shipping (g7e, g4, NC RTXPRO6000 v6, OCI RTXPRO.8) | ≈13.8k–15k (CDW 13,825 snippet; Newegg 14,999) indicative |
 | NVIDIA | B200 (HGX B200) | SXM6 (HGX 8-GPU) | 180 (HBM3e) | 8.0 | 2,250 | 4,500 | 9,000 (18,000) | 1,000 | NVLink 5 1.8 TB/s; 8-GPU NVSwitch 14.4 TB/s; PCIe Gen5 128 GB/s | MIG 7 @ 23 GB | shipping (p6-b200, a4, OCI B200.8; DGX B200) | UNVERIFIED (CEO est. 30k–40k Mar 2024; aggregator 30k–50k) |
-| NVIDIA | B300 / Blackwell Ultra (HGX B300) | SXM (HGX 8-GPU) | 288 physical; NVIDIA prints 2.1 TB per 8 (≈262 usable) — sources disagree (HBM3e) | 8.0 | 2,250 | 4,500 | HGX board 13,500 (18,000); chip 15,000 (20,000) | chip up to 1,400; HGX boards 1,100–1,200 | NVLink 5 1.8 TB/s; 14.4 TB/s; PCIe Gen6 256 GB/s; 8× ConnectX-8 800 Gb/s on board | MIG yes per NVIDIA blog; not in MIG docs table | shipping (p6-b300, OCI B300.8, DGX B300) | UNVERIFIED (aggregator 37.5k–43.75k) |
+| NVIDIA | B300 / Blackwell Ultra (HGX B300) | SXM (HGX 8-GPU) | **262 usable** for sizing (NVIDIA HGX/DGX B300 print 2.1 TB per 8; OCI 263 GB, AWS 268 GiB); 288 physical per OEMs/DGX user guide (HBM3e) | 8.0 | 2,250 | 4,500 | HGX board 13,500 (18,000); chip 15,000 (20,000) | chip up to 1,400; HGX boards 1,100–1,200 | NVLink 5 1.8 TB/s; 14.4 TB/s; PCIe Gen6 256 GB/s; 8× ConnectX-8 800 Gb/s on board | MIG yes per NVIDIA blog; not in MIG docs table | shipping (p6-b300, OCI B300.8, DGX B300) | UNVERIFIED (aggregator 37.5k–43.75k) |
 | NVIDIA | GB200 (per GPU, NVL72) | Grace+2×B200 superchip; 72-GPU liquid rack | 186 (HBM3e) | 8.0 | 2,500 | 5,000 | 10,000 (20,000) | configurable up to 1,200 | NVLink 5 1.8 TB/s; 72-GPU domain 130 TB/s; NVLink-C2C | MIG 7 | shipping (p6e-gb200, a4x, ND GB200 v6, OCI GB200.4) | UNVERIFIED (rack ≈3M analyst; 2.8M–3.4M press; superchip 60k–70k) |
 | NVIDIA | GB300 (per GPU, NVL72) | Grace+Blackwell Ultra; 72-GPU rack | 288 (HBM3e) | 8.0 | 2,500 | 5,000 | 15,000 (20,000) | up to 1,400 | NVLink 5 1.8 TB/s; 130 TB/s; PCIe Gen6; ConnectX-8 800 Gb/s per GPU | MIG yes per blog | shipping ("Available Now"; ND GB300 v6, P6e-GB300, a4x-max, OCI GB300.4) | UNVERIFIED (press ≈6M–6.5M/rack) |
 | NVIDIA | Rubin (VR200 / HGX Rubin NVL8) | SXM or Vera-Rubin superchip | 288 (HBM4) | 22 | 2,000 (prelim) | 8,750 (prelim) | NVFP4 50,000 sparse inference / 35,000 training | UNVERIFIED | NVLink 6 3.6 TB/s; 8-GPU 28.8 TB/s or 72-GPU 260 TB/s; ConnectX-9 1.6 Tb/s per GPU | UNVERIFIED | announced/ramping: "available from partners H2 2026", "production shipments ... this fall"; no cloud/OEM GA as of 2026-08-19; Rubin Ultra/Kyber reported delayed to 2028 | UNVERIFIED (press 5M–7M/rack) |
@@ -32,6 +32,8 @@ Distilled from `research/01-gpu-hardware-catalog.md` (all sources retrieved 2026
 | AMD | Instinct MI455X (MI400/Helios) | EAM, DLC; 72-GPU Helios rack | 432 (HBM4) | 23.3 (Helios page 19.6) | 5,000 | 20,100 | MXFP4 40,300 | UNVERIFIED | UALoE 3.6 TB/s; rack 260 TB/s scale-up | SR-IOV | launched 2026-07-23; volume 2H 2026; not generally shipping | UNVERIFIED |
 | Intel | Gaudi 3 HL-325L (OAM) | OAM 2.0 | 128 (HBM2e) + 96 MB SRAM | 3.7 | ≈1,678 (whitepaper; press 1,835) | ≈1,678 | n/a | 900 | 24×200 GbE RoCE on-chip (21 scale-up, 3 scale-out); PCIe Gen5 x16 | none (passthrough only) | shipping (XE9680 Gaudi 3, SYS-822GA-NGR3); Falcon Shores cancelled | 125,000 per 8-card+UBB kit = ≈15,625 (Intel-published) |
 | Intel | Gaudi 3 HL-338 (PCIe) | PCIe 5.1 FH dual-slot | 128 (HBM2e) | 3.7 | same | same | n/a | 600 | PCIe 5.0 x16; 4-card bridge "900 GB/s" | none | shipping | UNVERIFIED |
+
+Precision / partition facts per row live in `references/gpu-catalog.json`: `partitioning` (MIG profile, AMD SR-IOV/CPX, or none — `mig` is true only for NVIDIA MIG-capable parts), `nvlink_domain_gpus` (8 HGX NVSwitch / AMD IF mesh / Gaudi RoCE all-to-all; 2 bridged PCIe pair; 1 no NVLink; 72 NVL72), `supports_fp8_kv`, `supported_weight_precisions` (NVFP4 Blackwell-only; INT8 W8A8 T4→Hopper not Blackwell; AMD no NVFP4, MXFP4 on CDNA4 only; Ampere FP8 weight-only and no FP8 KV; Gaudi FP8 via `fp8_inc`). GB200/GB300 rows use 4 GPUs per node (tray/VM) with a 72-GPU NVLink domain; B300 `memory_gb` = 262 usable.
 
 ## 2. Standard node shapes
 
@@ -110,33 +112,33 @@ Per-GPU fabric norm: A100 200 Gb/s (Azure; AWS p4d 50); H100/H200/B200/GB200 400
 
 Decode at low concurrency is bandwidth-bound (~1–2 FLOP/byte): tok/s per GPU ≈ HBM BW ÷ weight bytes. It turns compute-bound only when batched decode tokens approach the ops:byte ratio (≈200–450 concurrent tokens); size prefill-heavy jobs (RAG long prompts, batch summarisation, embeddings) on dense FP8/FP4 TFLOPS, chat/agent/coding on bandwidth and KV headroom.
 
-### 3b. Single-node fit thresholds (weights only; BF16 2.0, FP8 1.1, INT4/MXFP4/NVFP4 0.6 B/param)
+### 3b. Single-node fit thresholds (weights only)
 
-Tight = weights ≤ 0.80 × capacity (≈10 % left for KV after vLLM default `gpu-memory-utilization` 0.92 → batch 1–few). Comfortable = weights ≤ 0.50 × capacity (≥ 40 % for KV → production concurrency). B300 uses NVIDIA's 262 GB usable (scale +10 % if 288 GB).
+Method = the calculator rule (`size.py`): usable = `gpu-memory-utilization` **0.90** × capacity (vLLM upstream default is 0.92; the calculator and RHOAI examples use 0.90); KV pool = usable − weights (framework overhead 0 unless profiled). Bytes/param = observed safetensors ratios, which size.py uses: BF16 **2.0**, FP8 **1.05**, INT4 / W4A16 / MXFP4 **0.56**, NVFP4 **0.58**. **Tight** = KV pool ≥ 0.10 × capacity (weights ≤ 0.80 × cap; batch 1–few at 8–16k). **Comfortable** = KV pool ≥ half the usable budget (≥ 0.45 × cap; weights ≤ 0.45 × cap; production concurrency). Translate pool → requests with measured KV/request: Llama-3.3-70B 16k BF16 KV = 5.37 GB/request; gpt-oss-120b 131k = 4.84 GB (size.py worked examples). B300 = 262 GB usable.
 
-| Config | Cap GB | Tight max params BF16 / FP8 / INT4 | Comfortable BF16 / FP8 / INT4 | Examples |
-|---|---|---|---|---|
-| 1× L4 | 24 | 9.6B / 17B / 32B | 6B / 11B / 20B | Llama-3.1-8B BF16 (16 GB) tight; gpt-oss-20b MXFP4 (13.8 GB) tight |
-| 1× L40S | 48 | 19B / 35B / 64B | 12B / 22B / 40B | 8B BF16 comfortable; Qwen3-32B FP8 (34 GB) tight; Mistral-Small-24B BF16 (48 GB) no → FP8 (≈26 GB) |
-| 1× RTX PRO 6000 | 96 | 38B / 70B / 128B | 24B / 44B / 80B | Qwen3-32B BF16 (65.5) tight; gpt-oss-120b (65) tight; 70B FP8 (73) tight; 70B INT4 (39.5) comfortable |
-| 1× H100 80GB | 80 | 32B / 58B / 107B | 20B / 36B / 67B | gpt-oss-120b tight; Qwen3-32B BF16 marginal (≈8 GB KV); 70B FP8 (73) does NOT fit usefully → 2× H100 or INT4 |
-| 1× H100 NVL 94GB | 94 | 38B / 68B / 125B | 23B / 43B / 78B | 70B FP8 tight |
-| 1× Gaudi 3 | 128 | 51B / 93B / 170B (INT4 UNVERIFIED) | 32B / 58B / 107B | 70B FP8 tight |
-| 1× H200 | 141 | 56B / 103B / 188B | 35B / 64B / 117B | 70B FP8 tight-to-comfortable; 70B BF16 (141) NO → 2× H200; Llama-4-Scout FP8 (115) marginal |
-| 1× B200 | 180 | 72B / 131B / 240B | 45B / 82B / 150B | 70B BF16 tight; Scout FP8 tight; Qwen3-235B INT4 (≈141) tight |
-| 1× MI300X | 192 | 77B / 140B / 256B | 48B / 87B / 160B | 70B BF16 tight; 70B FP8 comfortable |
-| 1× MI325X | 256 | 102B / 186B / 341B | 64B / 116B / 213B | Scout BF16 (217) NO → FP8; 70B BF16 comfortable |
-| 1× B300 (262) / MI355X (288) | 262 / 288 | 105B / 191B / 350B; 115B / 209B / 384B | 65B / 119B / 218B; 72B / 131B / 240B | Scout BF16 tight on MI355X; Qwen3-235B FP8 (≈259) NO → 2 GPUs |
-| 2× H100 (TP2) | 160 | 64B / 116B / 213B | 40B / 73B / 133B | 70B FP8 comfortable; 70B BF16 NO → 4× H100 |
-| 4× H100 (TP4) | 320 | 128B / 233B / 427B | 80B / 145B / 267B | 70B BF16 ok; Scout BF16 (217) tight |
-| 8× H100 (TP8) | 640 | 256B / 465B / 853B | 160B / 291B / 533B | 405B FP8 (410–487) tight; 405B BF16 (812) NO; Qwen3-235B BF16 (470) tight; DeepSeek-V3/R1 FP8 (689) NO → INT4 (371) tight; Maverick FP8 (≈440) tight |
-| 8× H200 | 1,128 | 451B / 820B / 1.5T | 282B / 513B / 940B | 405B BF16 tight; DeepSeek FP8 tight; 405B FP8 comfortable |
-| 8× B200 | 1,440 | 576B / 1.05T / 1.9T | 360B / 655B / 1.2T | DeepSeek FP8 comfortable-ish; 405B BF16 tight; Maverick BF16 (803) tight |
-| 8× MI300X | 1,536 | 614B / 1.1T / 2.0T | 384B / 698B / 1.28T | DeepSeek FP8 comfortable; 405B BF16 tight-to-comfortable |
-| 8× B300 (2.1 TB) / 8× MI355X (2.3 TB) | 2,100 / 2,304 | 840B / 1.5T / 2.8T; 921B / 1.7T / 3.1T | 525B / 955B / 1.75T; 576B / 1.05T / 1.9T | DeepSeek FP8, 405B/Maverick BF16 comfortable; DeepSeek BF16 (≈1.37 TB) tight |
-| GB200 / GB300 NVL72 | 13,400 / 20,700 | 5.4T / 9.7T; 8.3T / 15T | — | whole rack = one TP/EP domain; trillion-param MoE or very high concurrency |
+| Config | Cap GB | Usable @0.90 | Tight max params BF16 / FP8 / INT4 | Comfortable BF16 / FP8 / INT4 | Examples (weights from §4a of report; FP8 ×1.05, INT4 ×0.56 where not measured) |
+|---|---|---|---|---|---|
+| 1× L4 | 24 | 21.6 | 9.6B / 18B / 34B | 5.4B / 10B / 19B | Llama-3.1-8B BF16 (16 GB → 5.6 GB pool) tight; gpt-oss-20b MXFP4 (13.8 GB) tight; Granite-4.0-h-micro (6.4 GB) comfortable |
+| 1× L40S | 48 | 43.2 | 19B / 37B / 69B | 11B / 21B / 39B | 8B BF16 comfortable; Qwen3-32B FP8 (34 GB → 9 GB pool) tight; Mistral-Small-24B BF16 (48 GB) does NOT fit → FP8 (≈25 GB) tight |
+| 1× RTX PRO 6000 | 96 | 86.4 | 38B / 73B / 137B | 22B / 41B / 77B | Qwen3-32B BF16 (65.5 → 21 GB pool) tight; gpt-oss-120b (65 → 21 GB) tight; Llama-3.3-70B FP8 (73 → 13 GB, ≈2×16k requests) tight; 70B INT4 (39.5) comfortable |
+| 1× H100 80GB | 80 | 72 | 32B / 61B / 114B | 18B / 34B / 64B | gpt-oss-120b (65 → 7 GB pool) tight; Qwen3-32B BF16 (65.5 → 6.5 GB) marginal; **Llama-3.3-70B FP8 (73 GB) does NOT fit 1×H100 with useful KV** → 2× H100 TP2, or INT4 (39.5 → 32 GB pool) comfortable |
+| 1× H100 NVL 94GB | 94 | 84.6 | 38B / 72B / 134B | 21B / 40B / 76B | 70B FP8 (73 → 12 GB pool, ≈2×16k requests) tight |
+| 1× Gaudi 3 | 128 | 115 | 51B / 98B / — (INT4 UNVERIFIED) | 29B / 55B / — | 70B FP8 (73 → 42 GB pool) comfortable-ish; 70B BF16 no |
+| 1× H200 | 141 | 127 | 56B / 107B / 201B | 32B / 60B / 113B | 70B FP8 (73 → 54 GB pool, ≈10×16k requests) comfortable-ish; 70B BF16 (141) does NOT fit → 2× H200; Llama-4-Scout FP8 (115 → 12 GB) tight |
+| 1× B200 | 180 | 162 | 72B / 137B / 257B | 40B / 77B / 145B | 70B BF16 (141 → 21 GB pool) tight; Scout FP8 (115 → 47 GB) comfortable-ish; Qwen3-235B INT4 (≈132) tight |
+| 1× MI300X | 192 | 173 | 77B / 146B / 274B | 43B / 82B / 154B | 70B BF16 (141 → 32 GB) tight; 70B FP8 (73 → 100 GB) comfortable |
+| 1× MI325X | 256 | 230 | 102B / 195B / 366B | 58B / 110B / 206B | Scout BF16 (217 → 13 GB) tight; 70B BF16 comfortable |
+| 1× B300 (262 usable) / MI355X (288) | 262 / 288 | 236 / 259 | 105B / 200B / 374B; 115B / 219B / 411B | 59B / 112B / 210B; 65B / 123B / 231B | Scout BF16 (217 → 19 / 42 GB pool) tight; Qwen3-235B FP8 (≈247 GB) does NOT fit either with useful KV → 2 GPUs |
+| 2× H100 (TP2) | 160 | 144 | 64B / 122B / 229B | 36B / 69B / 129B | 70B FP8 (73 → 71 GB pool) comfortable; 70B BF16 (141 → 3 GB) does NOT fit → 4× H100 |
+| 4× H100 (TP4) | 320 | 288 | 128B / 244B / 457B | 72B / 137B / 257B | 70B BF16 (141 → 147 GB) comfortable; Scout BF16 (217 → 71 GB) tight-to-comfortable |
+| 8× H100 (TP8) | 640 | 576 | 256B / 488B / 914B | 144B / 274B / 514B | 405B FP8 (410–487 → 89–166 GB pool) tight; 405B BF16 (812) does NOT fit; Qwen3-235B BF16 (470 → 106 GB) tight; DeepSeek-V3/R1 FP8 (689) does NOT fit → INT4 (371 → 205 GB) tight-to-comfortable; Maverick FP8 (≈422) tight |
+| 8× H200 | 1,128 | 1,015 | 451B / 859B / 1.6T | 254B / 483B / 906B | 405B BF16 (812 → 203 GB) tight; DeepSeek FP8 (689 → 326 GB) tight-to-comfortable; 405B FP8 comfortable |
+| 8× B200 | 1,440 | 1,296 | 576B / 1.1T / 2.1T | 324B / 617B / 1.16T | DeepSeek FP8 (689 → 607 GB) comfortable; 405B BF16 (812 → 484 GB) tight-to-comfortable; Maverick BF16 (803) same |
+| 8× MI300X | 1,536 | 1,382 | 614B / 1.17T / 2.2T | 346B / 658B / 1.23T | DeepSeek FP8 comfortable; 405B BF16 (812 → 570 GB) comfortable |
+| 8× B300 (2,096 usable) / 8× MI355X (2,304) | 2,096 / 2,304 | 1,886 / 2,074 | 838B / 1.6T / 3.0T; 921B / 1.76T / 3.3T | 472B / 898B / 1.68T; 518B / 987B / 1.85T | DeepSeek FP8, 405B/Maverick BF16 comfortable; DeepSeek BF16 (≈1.37 TB → 0.5–0.7 TB pool) tight-to-comfortable |
+| GB200 / GB300 NVL72 | 13,392 / 20,736 | 12,053 / 18,662 | 5.4T / 10.2T; 8.3T / 15.8T | — | whole rack = one TP/EP domain (NVLink 130 TB/s; node = 4-GPU tray/VM in gpu-catalog.json); trillion-param MoE or very high concurrency |
 
-Rules: 70B BF16 → ≥2 Hopper GPUs or one ≥180 GB GPU; 70B FP8 → one 94–141 GB GPU (tight) or 2× H100; 70B INT4 → one 80 GB GPU. 120B MXFP4 MoE (gpt-oss-120b) → one 80–96 GB GPU. 400B–700B → full 8-GPU node (8× H100 only for 405B FP8; DeepSeek FP8 needs 8× H200/B200/MI300X; 405B BF16 needs 8× H200+). Beyond one NVLink/IF domain → PP across nodes over RDMA or NVL72.
+Rules: 70B BF16 → ≥2 Hopper GPUs or one ≥180 GB GPU; **70B FP8 does not fit 1×H100 with useful KV** — it needs one 94–141 GB GPU (H100 NVL / RTX PRO 6000 tight, H200 comfortable-ish) or 2× H100; 70B INT4 → one 80 GB GPU. 120B MXFP4 MoE (gpt-oss-120b) → one 80–96 GB GPU (tight). 400B–700B → full 8-GPU node (8× H100 only for 405B FP8; DeepSeek FP8 needs 8× H200/B200/MI300X; 405B BF16 needs 8× H200+). Beyond one NVLink/IF domain → PP across nodes over RDMA or NVL72. Always confirm with `size.py inference`/`fit` — it applies the same rule with the model's real KV/token and the SLO.
 
 ### 3c. Cheapest viable for small models (≤32B)
 

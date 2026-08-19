@@ -4,21 +4,36 @@ Use these as first-pass calculator inputs. `A:` means **assumption; replace with
 
 ## Workload profiles
 
-| Use case | ISL / OSL per model call | Context / work unit | Turns, calls, rate | SLO / deadline | Prefill:decode | Burst / prefix-cache potential |
-|---|---|---|---|---|---|---|
-| Internal chatbot / Q&A | A: `1,000 / 250` tokens; public-chat mean anchor `69.5 / 214.5` | A: `4k–8k` tokens/session | A: `4` turns; `4` req/active-user-h | A: TTFT `≤2 s`; `≥20 tok/s/user` | A: `4:1` | A: office-hour burst; `20–50%` exact-prefix token hit potential |
-| RAG knowledge assistant | A: `6,000 / 300` after retrieval | A: `16k–32k`/session | A: `5` turns; `3` req/active-user-h | A: TTFT `≤3 s`; `≥20 tok/s/user` | A: `20:1` | A: meeting/login burst; `10–40%`; retrieved chunks vary |
-| Customer support bot | Published anchor `256 / 256`; A: `256–2,000 / 128–400` envelope | A: `4k–8k`/contact | A: `8` turns; `8` req/active-user-h | Published anchor: TTFT p90 `≤2 s`, e2e `<20 s`; A: `≥20 tok/s/user` | Anchor `1:1`; A: up to `5:1` | A: flash-event risk; `40–70%` with stable policies/workflow prefix |
-| IDE inline completion / FIM | A: `1,500 / 64` | A: `2k–8k` stateless; include prefix and suffix | A: `1` call/suggestion; `30` req/active-developer-h | A: TTFT `≤300 ms`; `≥50 tok/s/user`; cancel stale calls | A: `24:1` | A: keystroke/cancellation burst; `30–70%` repo/file prefix reuse |
-| Developer chat / explain | A: `6,000 / 500` | A: `16k–64k`/session | A: `6` turns; `4` req/active-developer-h | A: TTFT `≤2 s`; `≥25 tok/s/user` | A: `12:1` | A: workday burst; `20–60%` stable repo instructions/files |
-| Agentic coding | A: `32,000 / 1,000` per inference pass | A: `100k–200k` logical task context through compaction | A: `15–60` calls/task; `0.5` tasks/active-developer-h; A: `2` parallel paths | A: TTFT `≤5 s`; `≥15 tok/s/path`; task `10–60 min` | A: `32:1` | A: task-start/test-failure burst; `60–95%` within append-only thread |
-| Agentic workflow / MCP | A: `16,000 / 1,000` per call | A: `32k–128k`/task | A: `6–30` calls/task; `1` task/active-user-h; A: `3` parallel paths | A: TTFT `≤5 s`; `≥15 tok/s/path`; task `5–30 min` | A: `16:1` | A: event burst; `30–80%` if tools/system prefix remain fixed |
-| Document summarisation / extraction | Published anchor `2,000 / 200`; A: `8,000 / 500` enterprise | A: `8k–64k`/document or chunk group | A: `1` call/item unless map-reduce; use documents/h | A: `10,000` documents in `2 h` | Anchor `10:1`; A: `16:1` | A: scheduled batch; `20–80%` when schema/instructions precede document |
-| Classification / routing | A: `512 / 16`; emit structured label only | A: `≤2k`/event | `1` call/event; use events/s | A: e2e `≤250 ms` synchronous or clear queue in `1 h` | A: `32:1` | A: event burst; `80–99%` stable rubric/schema prefix |
-| Embeddings + vector search | A: query `32–128`; ingestion `256–1,024`; no autoregressive OSL | Model limit: e5 `512`; BGE-M3 `8,192` | `1` embedding/query or chunk; A: `10` searches/active-user-h | A: query embedding + lookup `≤100 ms`; ingestion `≤4 h` | Prefill-only | Query burst + ingestion waves; autoregressive prefix cache N/A |
-| Image / vision understanding | A: `1–4` images + `256–2,000` text-equivalent input / `200` output; Gemma 3 anchor `256` tokens/image | A: `2k–16k`/request/session | A: `1–4` turns; `2` req/active-user-h | A: TTFT `≤5 s`; `≥15 tok/s/user` | A: `5:1` + vision encoder | A: upload burst; `10–40%`; image content varies |
-| Speech, short | Whisper input anchor: `30 s` windows; A: `15 s` clip / `50–100` text output tokens | One audio clip/window; A: `4–12` utterances/session | A: `120` chunks/active-stream-h for `30 s` windows | A: real-time factor `≤0.5`; streaming partial `≤1 s` | N/A | A: call-start burst; text KV prefix cache N/A |
-| Fine-tuning | A: training sequence `2k–8k`; no TTFT/OSL | Dataset tokens × epochs; record batch, accumulation, checkpoints | `1` job; A: `4` jobs/night | A: overnight `≤8 h` | N/A | Scheduled jobs; prefix cache N/A; isolate from latency-critical inference |
+| Use case | `size.py` key | ISL / OSL per model call | Context / work unit | Turns, calls, rate | SLO / deadline | Prefill:decode | Burst / prefix-cache potential |
+|---|---|---|---|---|---|---|---|
+| Internal chatbot / Q&A | `internal-chatbot` | A: `1,000 / 250` tokens; public-chat mean anchor `69.5 / 214.5` | A: `4k–8k` tokens/session | A: `4` turns; `4` req/active-user-h | A: TTFT `≤2 s`; `≥20 tok/s/user` | A: `4:1` | A: office-hour burst; `20–50%` exact-prefix token hit potential |
+| RAG knowledge assistant | `rag` | A: `6,000 / 300` after retrieval | A: `16k–32k`/session | A: `5` turns; `3` req/active-user-h | A: TTFT `≤3 s`; `≥20 tok/s/user` | A: `20:1` | A: meeting/login burst; `10–40%`; retrieved chunks vary |
+| Customer support bot | `customer-support` | Published anchor `256 / 256`; A: default `1,000 / 300`; A: `256–2,000 / 128–400` envelope | A: `4k–8k`/contact | A: `8` turns; `8` req/active-user-h | Published anchor: TTFT p90 `≤2 s`, e2e `<20 s`; A: `≥20 tok/s/user` | Anchor `1:1`; A: up to `5:1` | A: flash-event risk; `40–70%` with stable policies/workflow prefix |
+| IDE inline completion / FIM | `ide-fim` | A: `1,500 / 64` | A: `2k–8k` stateless; include prefix and suffix | A: `1` call/suggestion; `30` req/active-developer-h | A: TTFT `≤300 ms`; `≥50 tok/s/user`; cancel stale calls | A: `24:1` | A: keystroke/cancellation burst; `30–70%` repo/file prefix reuse |
+| Developer chat / explain | `developer-chat` | A: `6,000 / 500` | A: `16k–64k`/session | A: `6` turns; `4` req/active-developer-h | A: TTFT `≤2 s`; `≥25 tok/s/user` | A: `12:1` | A: workday burst; `20–60%` stable repo instructions/files |
+| Agentic coding | `agentic-coding` | A: `32,000 / 1,000` per inference pass | A: `100k–200k` logical task context through compaction | A: `15–60` calls/task; `0.5` tasks/active-developer-h; A: `2` parallel paths | A: TTFT `≤5 s`; `≥15 tok/s/path`; task `10–60 min` | A: `32:1` | A: task-start/test-failure burst; `60–95%` within append-only thread |
+| Agentic workflow / MCP | `agentic-workflow` | A: `16,000 / 1,000` per call | A: `32k–128k`/task | A: `6–30` calls/task; `1` task/active-user-h; A: `3` parallel paths | A: TTFT `≤5 s`; `≥15 tok/s/path`; task `5–30 min` | A: `16:1` | A: event burst; `30–80%` if tools/system prefix remain fixed |
+| Document summarisation / extraction | `summarization` | Published anchor `2,000 / 200`; A: `8,000 / 500` enterprise | A: `8k–64k`/document or chunk group | A: `1` call/item unless map-reduce; use documents/h | A: `10,000` documents in `2 h` | Anchor `10:1`; A: `16:1` | A: scheduled batch; `20–80%` when schema/instructions precede document |
+| Classification / routing | `classification` | A: `512 / 16`; emit structured label only | A: `≤2k`/event | `1` call/event; use events/s | A: e2e `≤250 ms` synchronous or clear queue in `1 h` | A: `32:1` | A: event burst; `80–99%` stable rubric/schema prefix |
+| Embeddings + vector search | `embeddings` | A: query `32–128`; ingestion `256–1,024`; no autoregressive OSL | Model limit: e5 `512`; BGE-M3 `8,192` | `1` embedding/query or chunk; A: `10` searches/active-user-h | A: query embedding + lookup `≤100 ms`; ingestion `≤4 h` | Prefill-only | Query burst + ingestion waves; autoregressive prefix cache N/A |
+| Image / vision understanding | `image` | A: `1–4` images + `256–2,000` text-equivalent input / `200` output; Gemma 3 anchor `256` tokens/image | A: `2k–16k`/request/session | A: `1–4` turns; `2` req/active-user-h | A: TTFT `≤5 s`; `≥15 tok/s/user` | A: `5:1` + vision encoder | A: upload burst; `10–40%`; image content varies |
+| Speech, short | `speech` | Whisper input anchor: `30 s` windows; A: `15 s` clip / `50–100` text output tokens | One audio clip/window; A: `4–12` utterances/session | A: `120` chunks/active-stream-h for `30 s` windows | A: real-time factor `≤0.5`; streaming partial `≤1 s` | N/A | A: call-start burst; text KV prefix cache N/A |
+| Fine-tuning | `finetune` sub-command | A: training sequence `2k–8k`; no TTFT/OSL | Dataset tokens × epochs; record batch, accumulation, checkpoints | `1` job; A: `4` jobs/night | A: overnight `≤8 h` | N/A | Scheduled jobs; prefix cache N/A; isolate from latency-critical inference |
+
+### Accepted `size.py` aliases
+
+| Canonical key | Aliases |
+|---|---|
+| `internal-chatbot` | `chat`, `internal-chat`, `qa` |
+| `rag` | `rag-assistant`, `rag-knowledge-assistant` |
+| `customer-support` | `support`, `customer-support-bot` |
+| `ide-fim` | `code-completion`, `inline-completion`, `fim` |
+| `developer-chat` | `coding-chat`, `developer` |
+| `agentic-workflow` | `agent`, `agentic` |
+| `summarization` | `batch`, `summarisation` |
+| `embeddings` | `embedding-search`, `embedding` |
+| `image` | `vision` |
+| `speech` | `short-speech` |
 
 ## Peak concurrent / total population defaults
 
@@ -36,7 +51,8 @@ Never override an observed timestamped trace with this table.
 | Embedding search | A: `10%`; `10 req/h` | `0.10 s` | `0.0028%` | Size vector DB separately |
 | Image understanding | A: `5%`; `2 req/h` | `10 s` | `0.028%` | A: `0.56` per `2,000`; HA minimum may govern |
 | Short speech chunks | A: `5%` streaming; `120 chunks/h` | `3 s/chunk` | `0.50%` | A: `5` active computations per `1,000` |
-| Batch, classification, ingestion, fine-tuning | N/A | N/A | N/A | Use item arrival rate and deadline, not human ratio |
+| Summarization | Use item arrival rate and deadline | A: `45 s/item` | N/A | Size from items in work, not human ratio |
+| Classification, ingestion, fine-tuning | N/A | N/A | N/A | Use item arrival rate and deadline, not human ratio |
 
 ## Model-class defaults
 
@@ -94,7 +110,18 @@ Use `A: H_burst=1.30` only as first-pass uncertainty/burst reserve. Calculate N+
 | Batch | `(10,000 documents / 7,200 s) × 45 s/item` | `62.5 → 82` items in work |
 | Embeddings | `5,000 × .10 × 10 req/h × .10 s / 3,600` | `0.139 → 1` throughput slot; apply HA separately |
 
-Convert concurrency to GPUs only by benchmarking the exact checkpoint, precision, engine, hardware, ISL/OSL distribution, cache behavior, and SLO.
+The calculator's GPU count is the plan; confirm it by benchmarking the exact checkpoint/engine/hardware at the profile's ISL/OSL before purchase.
+
+## Telemetry → calculator inputs
+
+| Calculator input / validation | vLLM Prometheus metric | Use |
+|---|---|---|
+| `--concurrent` | `vllm:num_requests_running` + `vllm:num_requests_waiting` | Sum across replicas; use the p95 of the combined gauge during the peak window. |
+| ISL / OSL: `--input-tokens`, `--output-tokens` | `vllm:request_prompt_tokens`, `vllm:request_generation_tokens` histograms | Use p50 for the base case and p95 for the high case; retain p99 for validation. |
+| `--prefix-hit` | `vllm:prefix_cache_hits` / `vllm:prefix_cache_queries` counters | Use `rate(hits) / rate(queries)` over the same peak window. |
+| TTFT / TPOT | `vllm:time_to_first_token_seconds`, `vllm:inter_token_latency_seconds` histograms | Compare p95/p99 with `--ttft-slo-s` and `--tpot-slo-ms`; TPOT ms = histogram seconds × `1,000`. |
+
+Aggregate replicas by service. Compute p95 within each rolling one- and five-minute window. Select the highest window p95 in the representative trace as the peak. Record its timestamp; avoid all-day averages.
 
 ## Red flags and required corrections
 

@@ -26,17 +26,21 @@ Use this to phrase recommendations in Red Hat terms while staying correct for va
 
 **OpenShift base** (OCP 4.20): 3 control plane + ≥2 compute (0-compute compact cluster allowed; 1 compute unsupported). Minimums: control plane 4 CPU/16 GB/100 GB/300 IOPS (etcd p99 fsync ≤10 ms); compute 2 CPU/8 GB/100 GB. Control-plane sizing: 24 workers→4 cores/16 GB; 120→8/32 GB; 252→16/64 GB (24/128 GB with OVN-K); 501→16/96 GB. Infra nodes (3 recommended; monitoring+ingress+registry): 27 workers→4/24 GB; 120→8/48 GB; 252→16/128 GB; 501→32/128 GB. OLM memory 0.8–1.7 GB @500 ns.
 
-**RHOAI platform** (documented): minimum **2 workers × 8 CPU / 32 GiB** to install; SNO 32 CPU/128 GiB; distributed-workloads infra **+1.6 vCPU / 2 GiB**; default dynamic StorageClass; S3 required (model serving, pipelines); model registry needs MySQL/PostgreSQL + S3; ODH must not be installed. Namespaces `redhat-ods-operator`, `redhat-ods-applications`, `rhods-notebooks`; default workbench PVC 20Gi.
+**RHOAI platform** (RHOAI 3.4 install guide; re-check per release): minimum **2 workers × 8 CPU / 32 GiB** to install; SNO 32 CPU/128 GiB; distributed-workloads infra **+1.6 vCPU / 2 GiB**; default dynamic StorageClass; S3 required (model serving, pipelines); model registry needs MySQL/PostgreSQL + S3; ODH must not be installed. Namespaces `redhat-ods-operator`, `redhat-ods-applications`, `rhods-notebooks`; default workbench PVC 20Gi.
 
 | Component (deployment in `redhat-ods-applications`) | CPU/RAM overhead | Note |
 |---|---|---|
-| Whole platform (dashboard, KServe, pipelines, registry, TrustyAI, Kueue …) | budget = 2×(8 CPU/32 GiB) | Red Hat publishes **no per-component table** — UNVERIFIED |
+| Whole platform (dashboard, KServe, pipelines, registry, TrustyAI, Kueue …) | budget = 2×(8 CPU/32 GiB) (RHOAI 3.4 minimum) | Red Hat publishes **no per-component table** — UNVERIFIED |
 | kserve-controller-manager | req 100m/200Mi, lim 100m/300Mi | upstream ODH default (indicative) |
 | odh-model-controller | req 10m/64Mi, lim 500m/2Gi | upstream ODH default (indicative) |
 | Kueue/KubeRay/Training Operator controllers | 1.6 vCPU / 2 GiB total | RHOAI doc |
 | llm-d prerequisites | cert-manager, Red Hat Connectivity Link, Leader Worker Set Operator, Gateway API `Gateway openshift-ai-inference` in `openshift-ingress`, LoadBalancer (MetalLB on bare metal); no OSSM v2 | OCP ≥4.20 |
 
 **GPU worker pod shapes (documented examples, no canonical table):** InferenceService granite/vLLM 1 GPU: cpu 1→6, mem 8Gi→24Gi; LLMInferenceService Qwen3-8B-FP8 1 GPU: cpu 2→4, mem 16Gi→32Gi; OLS example Qwen3-8B on 1×L4 (g6.4xlarge): cpu 3→4, mem 8→14 GiB. vLLM rule: ≥2+N physical cores per server (N GPUs), i.e. ≥2×(2+N) vCPU with SMT; DP: A+DP+N(+1). Rolling update needs **~200% of pod requests** transiently; Recreate ≤100% (default for llm-d). KServe `progress-deadline` default 10 min — raise for large models.
+
+**Pod requests vs node sizing (reconcile, do not double-count):** the 8–32 GiB / 2–6 CPU figures above are *per-pod Kubernetes requests/limits* for one vLLM container, not node specs. Size the *node* from `node-and-network.md` (host RAM ≥ 2× total GPU memory, ≥ 6 physical cores/GPU, NVMe ≥ 2× largest model artifact); e.g. an 8×H100 node carries ~2 TB host RAM even though 8 single-GPU pods request only 8×32 GiB = 256 GiB — the remainder covers weight staging/pinned buffers, page cache, KV/CPU offload and OS. Set pod limits high enough for weight loading (Red Hat examples: 16Gi req/32Gi lim for one 8B-FP8 pod); multi-GPU pod RAM scaling is UNVERIFIED — use node RAM as the envelope and pod limits as the sub-budget.
+
+**What the cluster BOM counts:** control-plane (3), infra (0–3) and the RHOAI platform workers (2 × 8 CPU/32 GiB) **are part of the cluster BOM** — list them as separate line items from GPU worker nodes, never fold them into the GPU count. The cost-model note "control-plane and infra nodes are included — do not count" refers only to **OpenShift subscriptions** (they need no extra subscription), not to hardware, power or rack space.
 
 **Model storage:** S3 (required platform-wide; `storage.key/path`), URI, **OCI ModelCar `oci://`** (fastest cold start, shared image layers; registry can convert S3→ModelCar job), **PVC `pvc://`** (RWX + `Filesystem` volumeMode required for multi-node; size > model files), `hf://` (llm-d). Cold-start expectations: <3B (<6 GiB) up to 10 min download + 30 s load; 3–10B (6–20 GiB) up to 30 min + 1 min; >10B (>20 GiB) hours + minutes. Mitigate with ModelCar or PVC cache shared across replicas. Read-throughput (GB/s) requirements UNVERIFIED. Training: RWX provisioner (e.g. ODF); checkpoints PVC or S3 (background upload).
 
@@ -51,7 +55,7 @@ Use this to phrase recommendations in Red Hat terms while staying correct for va
 | `--gpu-memory-utilization` | default **0.9** (vLLM v0.18 / RHAII); 0.85 for headroom; "use the largest value that is stable" |
 | `--max-model-len` | auto from config (`-1`/`auto` = max that fits); Red Hat examples 6144 (Llama-3/OLS), 6448, 15344, 10000, 16384 |
 | `--tensor-parallel-size` / `--pipeline-parallel-size` / `--data-parallel-size` / `--enable-expert-parallel` | 1 / 1 / 1 / False; TP intra-node (NVLink), PP ≥2 across nodes, EP for MoE |
-| `--kv-cache-dtype` | `auto` (= model dtype); `fp8`/`fp8_e4m3`/`fp8_e5m2` (CUDA/ROCm), `fp8_inc` (Gaudi), `bfloat16` |
+| `--kv-cache-dtype` | vLLM v0.18 choices exactly: `auto` (= model dtype), `bfloat16`, `float16`, `fp8` (= `fp8_e4m3`), `fp8_e4m3`, `fp8_e5m2` (CUDA/ROCm), `fp8_ds_mla` (DeepSeek MLA), `fp8_inc` (Gaudi). **There is no int8 KV-cache dtype in vLLM** — any "int8 KV" option is a calculator abstraction, not a runtime flag. |
 | `--enable-prefix-caching` | on by default in V1 (llm-d prefix-cache scorer relies on it) |
 | `--max-num-seqs`, `--max-num-batched-tokens` | engine defaults; chunked prefill on; >8192 batched tokens for throughput, ~2048 for ITL; RH "4 key args" = tp, gpu-mem-util, max-model-len, max-num-batched-tokens |
 | Speculative decoding | `--speculative-config` / Eagle3 draft (RedHatAI `*-speculator.eagle3`, Speculators lib TP in RHEL AI 3.4) |
@@ -78,7 +82,7 @@ spec:
       resources: {requests: {cpu: '1', memory: 8Gi}, limits: {cpu: '6', memory: 24Gi, nvidia.com/gpu: '1'}}
     tolerations: [{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}]
 ```
-**When to use llm-d:** >1 replica with shared prefixes (prefix-cache routing: 3× throughput / 2× TTFT vs round-robin), long-context/multi-turn KV reuse, large MoE (P/D, wide-EP over RDMA), priority/flow control or MaaS governance, SLO autoscaling. Use plain InferenceService for single-replica or classic predictive models; llm-d needs OCP ≥4.20 + Gateway API + RHCL + LWS.
+**When to use llm-d:** >1 replica with shared prefixes (prefix-cache-aware routing gave **3× output tok/s and 2× lower TTFT vs round-robin in one published setup only — Llama 3.1 70B on 4×MI300X TP4, Tesla/Red Hat, llm-d.ai blog; not a general factor, do not apply it to sizing without a load test**), long-context/multi-turn KV reuse, large MoE (P/D, wide-EP over RDMA), priority/flow control or MaaS governance, SLO autoscaling. Use plain InferenceService for single-replica or classic predictive models; llm-d needs OCP ≥4.20 + Gateway API + RHCL + LWS.
 
 ## 5. Published Red Hat sizing/benchmark numbers (sourced only)
 
@@ -101,7 +105,7 @@ spec:
 
 **Red Hat rule-of-thumb (RHOAI 3.4 docs):** weights ≈ 2N bytes at 16-bit (8B≈16 GB, 70B≈140 GB); 1–8B → 24 GB GPU for few users; <20B → ≥48 GB; 20–34B → ≥80 GB single GPU; 70B → multi-GPU TP (NVLink); 405B → quantize + PP across GPUs/2 servers; RAG/summarization → bigger GPU (48/80 GB) or TP for KV headroom. Validated min-vRAM anchors: 8B BF16 19 GB, 8B FP8 11 GB, 8B W4A16 6 GB, 24B BF16 56 GB / FP8 30 GB, 70B BF16 163 GB / FP8 84 GB / W4A16 46 GB, gpt-oss-20b 16 GB, gpt-oss-120b 76 GB, Llama-4 Scout 250 GB / FP8 132 GB, Maverick FP8 480 GB, DeepSeek-R1 W4A16 428 GB, Kimi-K2 W4A16 629 GB, Qwen3.5-397B FP8 466 GB, Nemotron-3-Super-120B NVFP4 93 GB, embeddings 1 GB (L4).
 
-**AI-assisted dev / agentic references:** OpenShift Lightspeed — BYO model on RHOAI single-model serving (vLLM ≥0.8.4), x86_64 only; example Qwen3-8B on 1×L4, `--max-model-len=6144 --enable-auto-tool-choice --tool-call-parser=granite`, provider `rhoai_vllm`; MCP cluster-interaction wants tool-calling-capable (larger) models. Developer Lightspeed for RHDH 1.9 — BYO via Llama Stack (OpenAI, RHOAI, RHEL AI, Ollama, vLLM, Gemini); no GPU sizing published. Ansible Lightspeed — IBM watsonx Code Assistant (cloud or Cloud Pak for Data); service needs 5 GB RAM/1 CPU/40 GB. Llama Stack/OGX on RHOAI (TP): `LlamaStackDistribution` requests 250m/500Mi, limits 4 CPU/12Gi; inference `remote::vllm` (`VLLM_URL`), embeddings sentence-transformers, vector Milvus/pgvector/Qdrant/FAISS; RAG example llama-3.2-3b + Milvus + Docling; MaaS GA for quotas. Validated pattern "AI Generation with LLM and RAG" (RHOAI + vLLM/NIM + EDB/Elastic); 7B on g5.2xlarge, g5.12xlarge for TP (wording UNVERIFIED). Catalog H200 vLLM recipes (8K prefill/1K gen; GPT-OSS 120B, Llama-3 70B, DeepSeek R1) values UNVERIFIED.
+**AI-assisted dev / agentic references:** OpenShift Lightspeed — BYO model on RHOAI single-model serving (vLLM ≥0.8.4), x86_64 only; example Qwen3-8B on 1×L4, `--max-model-len=6144 --enable-auto-tool-choice --tool-call-parser=granite`, provider `rhoai_vllm`; for MCP cluster-interaction the same article states "Generally, larger models with more parameters are better at this" and that smaller models "may struggle to correctly select the appropriate tool" (no size threshold published; Qwen3-8B used as the example). Developer Lightspeed for RHDH 1.9 — BYO via Llama Stack (OpenAI, RHOAI, RHEL AI, Ollama, vLLM, Gemini); no GPU sizing published. Ansible Lightspeed — IBM watsonx Code Assistant (cloud or Cloud Pak for Data); service needs 5 GB RAM/1 CPU/40 GB. Llama Stack/OGX on RHOAI (TP): `LlamaStackDistribution` requests 250m/500Mi, limits 4 CPU/12Gi; inference `remote::vllm` (`VLLM_URL`), embeddings sentence-transformers, vector Milvus/pgvector/Qdrant/FAISS; RAG example llama-3.2-3b + Milvus + Docling; MaaS GA for quotas. Validated pattern "AI Generation with LLM and RAG" (RHOAI + vLLM/NIM + EDB/Elastic); 7B on g5.2xlarge, g5.12xlarge for TP (wording UNVERIFIED). Catalog H200 vLLM recipes (8K prefill/1K gen; GPT-OSS 120B, Llama-3 70B, DeepSeek R1) values UNVERIFIED.
 
 ## 6. Fine-tuning on RHOAI 3.4
 
@@ -115,10 +119,10 @@ spec:
 | Input | Default | Basis |
 |---|---|---|
 | gpu_memory_utilization | 0.90 (0.85 with co-location/headroom) | vLLM v0.18 / RHAII / llm-d guide |
-| KV dtype | model dtype; fp8 on Ada/Hopper/Blackwell/MI300+ | vLLM; RH quant matrix |
+| KV dtype | `auto` (model dtype); `fp8`/`fp8_e4m3`/`fp8_e5m2` on Ada/Hopper/Blackwell/MI300+, `fp8_inc` on Gaudi; no int8 KV dtype exists | vLLM v0.18; RH quant matrix |
 | vLLM pod CPU | ≥2×(2+N_gpu) vCPU; RH examples 2–6 CPU limit per 1-GPU pod | vLLM docs; RHOAI examples |
 | vLLM pod RAM | 16–32 GiB limit per 1-GPU pod (examples); multi-GPU scaling UNVERIFIED | RHOAI examples |
-| Platform overhead | 2 workers × 8 CPU/32 GiB + 1.6 vCPU/2 GiB; 3 control plane ≥4 CPU/16 GB (scale per §3); optional 3 infra 4 CPU/24 GB | RHOAI/OCP docs |
+| Platform overhead | RHOAI 3.4: 2 workers × 8 CPU/32 GiB + 1.6 vCPU/2 GiB (distributed workloads); OCP 4.20: 3 control plane ≥4 CPU/16 GB (scale per §3); optional 3 infra 4 CPU/24 GB | RHOAI 3.4 install guide; OCP 4.20 docs |
 | Rollout headroom | +100% GPUs (rolling) or 0 (Recreate) | RHOAI deploying models |
 | Model storage | OCI ModelCar for cold start; S3 mandatory; RWX PVC for multi-node/training | RHOAI docs |
 | Multi-node | TP intra-node, PP ≥2 nodes; RoCE ≥100 Gbps for P/D, wide-EP, training | RHOAI docs |
