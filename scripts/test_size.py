@@ -58,6 +58,231 @@ class FormulaTests(unittest.TestCase):
         self.assertAlmostEqual(size.finetune_bytes_per_param("full", "adamw"), 16.0)
 
 
+class RoundOneFixTests(unittest.TestCase):
+    @staticmethod
+    def _inference(extra=None):
+        arguments = [
+            "inference", "--params-b", "70.554", "--active-params-b", "70.554",
+            "--layers", "80", "--attention-heads", "64", "--kv-heads", "8",
+            "--head-dim", "128", "--hidden-size", "8192",
+            "--intermediate-size", "28672", "--gpu", "H100-80GB",
+            "--concurrent", "60", "--input-tokens", "6000", "--output-tokens", "500",
+            "--context", "16384", "--weight-precision", "fp8",
+            "--ttft-slo-s", "2", "--tok-s-per-user", "20",
+        ]
+        arguments.extend(extra or [])
+        args = size.build_parser().parse_args(arguments)
+        model = size.resolve_model(args)
+        gpu = size.get_gpu("H100-80GB", size.FALLBACK_GPUS)
+        return args, model, gpu, size.calculate_inference(args, model, gpu, "test fallback")
+
+    def test_a_steady_state_prefill_capacity_replaces_simultaneous_prefill(self):
+        _, _, _, result = self._inference()
+        self.assertGreater(result["users_per_replica_prefill_slo"], 3)
+        self.assertLess(result["replicas"], 24)
+        self.assertLessEqual(result["prefill_busy_fraction_at_batch"], 0.70)
+        self.assertLessEqual(result["modeled_ttft_s_at_batch"], 2.0)
+
+    def test_b_average_context_is_decode_only(self):
+        _, model, _, result = self._inference()
+        self.assertEqual(result["average_active_context"], 6250)
+        expected = size.kv_cache_bytes_for_context(model, 6250, "fp16") / size.GB
+        self.assertAlmostEqual(result["kv_gb_at_average_context_logical"], expected)
+        self.assertEqual(result["max_memory_context"], 16384)
+        self.assertLess(result["kv_gb_at_average_context_logical"],
+                        result["kv_gb_per_request_logical"])
+
+    def test_b_average_context_override(self):
+        _, _, _, result = self._inference(["--avg-context", "7000"])
+        self.assertEqual(result["average_active_context"], 7000)
+
+    def test_b_and_c_fit_scenario_reports_both_contexts_and_slo_capacity(self):
+        args = size.build_parser().parse_args([
+            "fit", "--model", "ibm-granite/granite-4.1-8b", "--gpu", "L40S-48GB",
+            "--gpus", "4", "--context", "16384", "--input-tokens", "6000",
+            "--output-tokens", "300", "--tok-s-per-user", "20", "--ttft-slo-s", "3",
+        ])
+        result = size.calculate_fit(
+            args, size.resolve_model(args),
+            size.get_gpu("L40S-48GB", size.FALLBACK_GPUS), "test fallback")
+        self.assertEqual(result["max_memory_context"], 16384)
+        self.assertEqual(result["average_active_context"], 6150)
+        self.assertEqual(result["selected"]["tp"], 1)
+        self.assertEqual(result["selected"]["max_concurrent_slo_total"], 4)
+        self.assertEqual(result["what_saturates_first"], "decode")
+
+    def test_c_decode_roofline_and_mbu_sensitivity(self):
+        _, _, _, result = self._inference()
+        self.assertAlmostEqual(result["decode_base_roofline_step_s"], max(
+            result["decode_memory_step_s"], result["decode_compute_step_s"]))
+        self.assertEqual(result["decode_mbu"], 0.50)
+        self.assertEqual(result["decode_mfu"], 0.40)
+        for key in ("decode_mbu_0.35", "decode_mbu_0.65"):
+            self.assertIn(key, result["sensitivity"])
+            for field in ("users_per_replica", "replicas", "gpus"):
+                self.assertIn(field, result["sensitivity"][key])
+
+    def test_c_unattainable_single_stream_slo_still_returns_capacity(self):
+        _, _, _, result = self._inference(["--tok-s-per-user", "100000"])
+        self.assertIsNotNone(result["slo_unattainable_reason"])
+        self.assertFalse(result["slo_target_attainable"])
+        self.assertEqual(result["users_per_replica_decode_slo"],
+                         result["users_per_replica_memory"])
+        self.assertIsNotNone(result["replicas"])
+
+    def test_d_flash_attention_checkpointing_and_worked_examples(self):
+        model8 = size.ModelSpec(
+            name="8B", params_total_b=8, params_active_b=8, layers=32,
+            attention_heads=32, kv_heads=8, head_dim=128, hidden_size=4096,
+            intermediate_size=14336, full_layers=32,
+        )
+        flash, _ = size._activation_bytes(model8, 4096, 1, False, True)
+        legacy, _ = size._activation_bytes(model8, 4096, 1, False, False)
+        checkpointed, _ = size._activation_bytes(model8, 4096, 1, True, True)
+        self.assertLess(checkpointed, flash)
+        self.assertLess(flash, legacy)
+
+        expected_minimum_ranges = {
+            (8, "full"): (2, 3), (8, "lora"): (1, 1), (8, "qlora"): (1, 1),
+            (70, "full"): (15, 25), (70, "lora"): (2, 4), (70, "qlora"): (1, 1),
+        }
+        for params, method in expected_minimum_ranges:
+            large = params == 70
+            arguments = [
+                "finetune", "--params-b", str(params), "--layers", "80" if large else "32",
+                "--attention-heads", "64" if large else "32", "--kv-heads", "8",
+                "--head-dim", "128", "--hidden-size", "8192" if large else "4096",
+                "--intermediate-size", "28672" if large else "14336",
+                "--gpu", "H100-80GB", "--method", method, "--seq-len", "4096",
+                "--tokens", "30000000",
+            ]
+            args = size.build_parser().parse_args(arguments)
+            self.assertTrue(args.grad_checkpointing)
+            self.assertEqual(args.batch_per_gpu, 1)
+            result = size.calculate_finetune(
+                args, size.resolve_model(args),
+                size.get_gpu("H100-80GB", size.FALLBACK_GPUS), "test fallback")
+            low, high = expected_minimum_ranges[(params, method)]
+            self.assertGreaterEqual(result["minimum_gpus"], low)
+            self.assertLessEqual(result["minimum_gpus"], high)
+            self.assertGreaterEqual(result["recommended_gpus"], result["minimum_gpus"])
+            self.assertEqual(result["recommended_gpus"] & (result["recommended_gpus"] - 1), 0)
+            self.assertIsNotNone(result["memory_gb_per_gpu_at_minimum"])
+            self.assertIsNotNone(result["estimated_wall_clock_hours"])
+            if method == "qlora":
+                self.assertGreater(result["qlora_4bit_base_size_gb"], 0)
+
+    def test_e_deploy_args_markdown_cost_note_and_external_catalog(self):
+        _, _, _, result = self._inference()
+        self.assertIn("--max-model-len 16384", result["recommended_vllm_args"])
+        self.assertIn("--tensor-parallel-size %d" % result["tp"],
+                      result["recommended_vllm_args"])
+        markdown = size.render(result, "md")
+        self.assertTrue(markdown.startswith("| GPU | TP | Weights GB |"))
+
+        cost_args = size.build_parser().parse_args([
+            "cost", "--gpu", "H100-80GB", "--gpus", "1", "--provider", "lambda",
+            "--utilization", "0.1",
+        ])
+        cost = size.calculate_cost(cost_args)
+        self.assertIn("reserved_cost_note", cost)
+
+        catalog, source, fallback = size.load_gpu_catalog()
+        self.assertFalse(fallback)
+        self.assertEqual(source, "references/gpu-catalog.json")
+        for key in ("H100-80GB", "H200-141GB", "L40S-48GB"):
+            self.assertIn(key, catalog)
+
+
+class RoundTwoFixTests(unittest.TestCase):
+    @staticmethod
+    def _scenario_args(gpu="H200-141GB", extra=None):
+        arguments = [
+            "inference", "--model", "meta-llama/Llama-3.3-70B-Instruct",
+            "--gpu", gpu, "--concurrent", "60", "--input-tokens", "6000",
+            "--output-tokens", "500", "--context", "16384",
+            "--weight-precision", "fp8", "--ttft-slo-s", "2",
+            "--tok-s-per-user", "20",
+        ]
+        arguments.extend(extra or [])
+        return size.build_parser().parse_args(arguments)
+
+    def test_1_auto_tp_minimizes_total_gpus_and_ties_to_lower_tp(self):
+        args = self._scenario_args()
+        result = size.calculate_inference(
+            args, size.resolve_model(args),
+            size.get_gpu("H200-141GB", size.FALLBACK_GPUS), "test fallback")
+        self.assertEqual(result["tp"], 2)
+        self.assertEqual(result["gpus"], 8)
+        attempts = {row["tp"]: row for row in result["tp_attempts"]}
+        self.assertEqual(set(attempts), {1, 2, 4, 8})
+        self.assertEqual(attempts[1]["gpus"], 11)
+        self.assertEqual(attempts[2]["gpus"], 8)
+        self.assertEqual(attempts[4]["gpus"], 8)
+        for row in attempts.values():
+            for field in ("replicas", "gpus", "users_per_replica_slo"):
+                self.assertIn(field, row)
+
+    def test_2_activation_over_budget_is_infeasible_not_huge_fleet(self):
+        args = size.build_parser().parse_args([
+            "finetune", "--params-b", "70", "--layers", "80",
+            "--attention-heads", "64", "--kv-heads", "8", "--head-dim", "128",
+            "--hidden-size", "8192", "--intermediate-size", "28672",
+            "--gpu", "H100-80GB", "--method", "qlora", "--seq-len", "4096",
+            "--no-grad-checkpointing", "--tokens", "1000000",
+        ])
+        result = size.calculate_finetune(
+            args, size.resolve_model(args),
+            size.get_gpu("H100-80GB", size.FALLBACK_GPUS), "test fallback")
+        self.assertEqual(result["status"], "infeasible")
+        self.assertIn("activation", result["infeasible_reason"])
+        self.assertIn("micro-batch 1 / seq 4096", result["infeasible_reason"])
+        self.assertIsNone(result["minimum_gpus"])
+        self.assertIsNone(result["recommended_gpus"])
+
+    def test_3_decode_step_floor_caps_tiny_moe_single_stream(self):
+        args = size.build_parser().parse_args([
+            "inference", "--params-b", "1", "--active-params-b", "0.1",
+            "--layers", "8", "--attention-heads", "8", "--kv-heads", "2",
+            "--head-dim", "64", "--hidden-size", "512", "--gpu", "H100-80GB",
+            "--weight-precision", "int4", "--input-tokens", "100",
+            "--output-tokens", "100", "--context", "256", "--concurrent", "1",
+            "--replicas-min", "1", "--headroom", "0", "--min-step-ms", "5",
+        ])
+        result = size.calculate_inference(
+            args, size.resolve_model(args),
+            size.get_gpu("H100-80GB", size.FALLBACK_GPUS), "test fallback")
+        self.assertLess(result["decode_analytic_roofline_step_s"], 0.005)
+        self.assertGreaterEqual(result["decode_base_roofline_step_s"], 0.005)
+        self.assertTrue(result["single_stream_min_step_floor_binds"])
+        self.assertLessEqual(result["single_stream_tok_s_per_user"], 200)
+
+    def test_4_fp8_kv_hint_on_supported_gpu(self):
+        args = self._scenario_args()
+        result = size.calculate_inference(
+            args, size.resolve_model(args),
+            size.get_gpu("H200-141GB", size.FALLBACK_GPUS), "test fallback")
+        hint = result["kv_fp8_hint"]
+        self.assertEqual(hint["kv_precision"], "fp8")
+        self.assertGreater(hint["users_per_replica"], result["users_per_replica_slo"])
+        self.assertLess(hint["gpus"], result["gpus"])
+        self.assertEqual(hint["vllm_arg"], "--kv-cache-dtype fp8")
+
+    def test_5_fit_prints_vllm_args_and_saturation_reason(self):
+        args = size.build_parser().parse_args([
+            "fit", "--model", "ibm-granite/granite-4.1-8b", "--gpu", "L40S-48GB",
+            "--gpus", "4", "--context", "16384", "--input-tokens", "6000",
+            "--output-tokens", "300", "--tok-s-per-user", "20", "--ttft-slo-s", "3",
+        ])
+        result = size.calculate_fit(
+            args, size.resolve_model(args),
+            size.get_gpu("L40S-48GB", size.FALLBACK_GPUS), "test fallback")
+        self.assertIn("--max-model-len 16384", result["recommended_vllm_args"])
+        self.assertIn("--tensor-parallel-size 1", result["recommended_vllm_args"])
+        self.assertEqual(result["what_saturates_first"], "decode")
+        self.assertIn("decode throughput", result["what_saturates_first_reason"])
+
+
 class CLISmokeTests(unittest.TestCase):
     COMMANDS = {
         "inference": [
@@ -108,7 +333,10 @@ class CLISmokeTests(unittest.TestCase):
             parsed = json.loads(output)
             self.assertIn("command", parsed)
         elif output_format == "md":
-            self.assertTrue(output.startswith("| Metric | Value |"))
+            if arguments[0] == "inference":
+                self.assertTrue(output.startswith("| GPU | TP | Weights GB |"))
+            else:
+                self.assertTrue(output.startswith("| Metric | Value |"))
         else:
             self.assertTrue(output.startswith("sizing calculator:"))
 

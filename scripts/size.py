@@ -34,6 +34,7 @@ GIB = 1 << 30
 DEFAULT_GPU_MEM_UTIL = 0.90
 DEFAULT_DECODE_MBU = 0.50  # Round-1 review default; UNVERIFIED sensitivity 0.35-0.65.
 DEFAULT_DECODE_MFU = 0.40  # UNVERIFIED planning default for the decode roofline.
+DEFAULT_MIN_STEP_MS = 5.0  # A: UNVERIFIED scheduler/kernel-launch floor.
 DEFAULT_PREFILL_MFU = 0.40  # UNVERIFIED planning default; sensitivity 0.25-0.60.
 DEFAULT_TRAIN_MFU = 0.30  # Section 5.5 worked-example planning factor.
 DEFAULT_CAPACITY_UTIL = 0.70  # Queueing target rho, section 3.3.
@@ -588,11 +589,14 @@ def _validate_factors(args: argparse.Namespace) -> None:
         raise CalculatorError("--headroom cannot be negative")
     if getattr(args, "moe_routing_overhead", 0) < 0:
         raise CalculatorError("--moe-routing-overhead cannot be negative")
+    if getattr(args, "min_step_ms", 0) < 0:
+        raise CalculatorError("--min-step-ms cannot be negative")
 
 
 def _inference_point(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, Any],
                      weight_precision: str, kv_precision: str, tp: int, pp: int,
-                     args: argparse.Namespace) -> Dict[str, Any]:
+                     args: argparse.Namespace,
+                     decode_mbu_override: Optional[float] = None) -> Dict[str, Any]:
     _validate_factors(args)
     if tp not in (1, 2, 4, 8):
         raise CalculatorError("TP must be one of 1,2,4,8")
@@ -610,48 +614,126 @@ def _inference_point(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, 
                                              tp=tp, pp=pp, per_rank=True)
     users_memory = users_per_replica(kv_pool_per_rank, kv_req_rank)
     physical_kv_per_replica = kv_req_rank * ranks
+    avg_context = float(workload["avg_context"])
+    kv_avg_logical = kv_cache_bytes_for_context(model, avg_context, kv_precision)
+    kv_avg_rank = kv_cache_bytes_for_context(model, avg_context, kv_precision,
+                                             tp=tp, pp=pp, per_rank=True)
+    physical_kv_avg_replica = kv_avg_rank * ranks
     memory_fits_one = users_memory >= 1
 
     tp_eff = _tp_efficiency(tp, args.tp_efficiency)
-    decode_mbu = float(args.decode_mbu)
+    decode_mbu = float(decode_mbu_override if decode_mbu_override is not None else args.decode_mbu)
+    decode_mfu = float(args.decode_mfu)
     prefill_mfu = float(args.prefill_mfu)
+    target_util = float(args.target_util)
     moe_factor = 1.0 + (float(args.moe_routing_overhead) if model.is_moe else 0.0)
     aggregate_bw = _number(gpu["mem_bw_tbps"]) * 1e12 * ranks * decode_mbu * tp_eff
+    peak = _gpu_compute_tflops(gpu, weight_precision)
+    aggregate_decode_compute = peak * 1e12 * ranks * decode_mfu * tp_eff
+    attention_layers = model.full_layers + model.sliding_layers
+    min_step_s = float(args.min_step_ms) / 1000.0
 
-    def decode_at(batch: int) -> Tuple[float, float, float]:
-        if batch <= 0 or aggregate_bw <= 0:
-            return 0.0, 0.0, math.inf
+    def decode_roofline_at(batch: int) -> Dict[str, Any]:
+        if batch <= 0 or aggregate_bw <= 0 or aggregate_decode_compute <= 0:
+            return {"step_s": math.inf, "memory_s": math.inf, "compute_s": math.inf,
+                    "analytic_step_s": math.inf, "min_step_s": min_step_s,
+                    "min_step_floor_binds": False, "bytes_step": 0.0,
+                    "flops_step": 0.0, "binding": "unavailable"}
         if model.is_moe:
             # Conservative union upper bound from report section 3.1 when component
             # weight maps/routing traces are unavailable.
             weight_step = min(weight_bytes, active_weight_bytes * batch) * moe_factor
         else:
             weight_step = weight_bytes
-        bytes_step = weight_step + physical_kv_per_replica * batch
-        step_s = bytes_step / aggregate_bw
-        return batch / step_s, 1.0 / step_s, step_s
+        bytes_step = weight_step + physical_kv_avg_replica * batch
+        dense_flops = 2.0 * model.params_active_b * GB * batch
+        attention_flops = (2.0 * batch * avg_context * attention_layers *
+                           model.attention_heads * model.head_dim * 2.0)
+        flops_step = (dense_flops + attention_flops) * moe_factor
+        memory_s = bytes_step / aggregate_bw
+        compute_s = flops_step / aggregate_decode_compute
+        analytic_step_s = max(memory_s, compute_s)
+        step_s = max(analytic_step_s, min_step_s)
+        floor_binds = min_step_s >= analytic_step_s
+        return {
+            "step_s": step_s, "memory_s": memory_s, "compute_s": compute_s,
+            "analytic_step_s": analytic_step_s, "min_step_s": min_step_s,
+            "min_step_floor_binds": floor_binds,
+            "bytes_step": bytes_step, "flops_step": flops_step,
+            "binding": ("min_step_floor" if floor_binds else
+                        "memory" if memory_s >= compute_s else "compute"),
+        }
 
-    peak = _gpu_compute_tflops(gpu, weight_precision)
     aggregate_compute = peak * 1e12 * ranks * prefill_mfu * tp_eff
     flops_per_prefill_token = 2.0 * model.params_active_b * GB * moe_factor
     prefill_tok_s = aggregate_compute / flops_per_prefill_token if flops_per_prefill_token > 0 else 0.0
     effective_input = workload["input_tokens"] * (1.0 - workload["prefix_hit"])
     ttft_one = effective_input / prefill_tok_s if prefill_tok_s > 0 else math.inf
 
+    def operating_at(batch: int) -> Dict[str, Any]:
+        """Coupled chunked-prefill/decode steady state for one active batch."""
+        roofline = decode_roofline_at(batch)
+        rho = 0.0
+        # Damped fixed-point rounds avoid oscillation near saturation while keeping
+        # the calculation deterministic.  rho = (batch/W)*prefill_service_time.
+        for _ in range(16):
+            coupled_step = roofline["step_s"] / max(1.0 - rho, 1e-9)
+            per_user_tps = 1.0 / coupled_step if coupled_step > 0 else 0.0
+            residence = (ttft_one + workload["output_tokens"] / per_user_tps
+                         if per_user_tps > 0 else math.inf)
+            arrival_rate = batch / residence if residence > 0 and math.isfinite(residence) else 0.0
+            next_rho = arrival_rate * ttft_one if math.isfinite(ttft_one) else 1.0
+            next_rho = max(0.0, min(next_rho, 0.999999999))
+            updated = 0.5 * rho + 0.5 * next_rho
+            if abs(updated - rho) < 1e-10:
+                rho = updated
+                break
+            rho = updated
+        coupled_step = roofline["step_s"] / max(1.0 - rho, 1e-9)
+        per_user_tps = 1.0 / coupled_step if coupled_step > 0 else 0.0
+        residence = (ttft_one + workload["output_tokens"] / per_user_tps
+                     if per_user_tps > 0 else math.inf)
+        arrival_rate = batch / residence if residence > 0 and math.isfinite(residence) else 0.0
+        modeled_ttft = (ttft_one * (1.0 + rho / (2.0 * (1.0 - rho)))
+                        if rho < 1.0 else math.inf)
+        return {
+            "batch": batch, "decode_tok_s": batch / coupled_step if coupled_step > 0 else 0.0,
+            "per_user_tps": per_user_tps, "step_s": coupled_step,
+            "base_step_s": roofline["step_s"], "memory_s": roofline["memory_s"],
+            "compute_s": roofline["compute_s"], "bytes_step": roofline["bytes_step"],
+            "analytic_roofline_step_s": roofline["analytic_step_s"],
+            "min_step_s": roofline["min_step_s"],
+            "min_step_floor_binds": roofline["min_step_floor_binds"],
+            "flops_step": roofline["flops_step"], "roofline_binding": roofline["binding"],
+            "prefill_busy_fraction": rho, "residence_s": residence,
+            "arrival_rate_per_s": arrival_rate, "modeled_ttft_s": modeled_ttft,
+        }
+
     required_tps = workload.get("tok_s_per_user")
-    if required_tps:
-        users_decode = _max_true(users_memory, lambda b: decode_at(b)[1] >= required_tps)
+    single = operating_at(1)
+    slo_unattainable_reason = None
+    if required_tps and single["per_user_tps"] < required_tps:
+        # Replicas cannot improve a single-stream latency bound.  Keep producing a
+        # memory/rate capacity plan, but explicitly exclude this unattainable SLO.
+        users_decode = users_memory
+        slo_unattainable_reason = (
+            "single-stream decode %.6g tok/s is below requested %.6g tok/s; "
+            "fleet capacity is reported without the decode-tps constraint"
+            % (single["per_user_tps"], required_tps))
+    elif required_tps:
+        users_decode = _max_true(
+            users_memory, lambda b: operating_at(b)["per_user_tps"] >= required_tps)
     else:
         users_decode = users_memory
     ttft_slo = workload.get("ttft_slo_s")
-    if ttft_slo is not None and effective_input > 0:
-        users_prefill = min(users_memory, int(math.floor(ttft_slo * prefill_tok_s / effective_input)))
-        users_prefill = max(0, users_prefill)
-    else:
-        users_prefill = users_memory
+    def prefill_capacity_ok(batch: int) -> bool:
+        op = operating_at(batch)
+        return (op["prefill_busy_fraction"] <= target_util and
+                (ttft_slo is None or op["modeled_ttft_s"] <= ttft_slo))
+    users_prefill = _max_true(users_memory, prefill_capacity_ok)
     users_slo = min(users_memory, users_decode, users_prefill)
-    batch_for_metrics = max(1, min(users_memory or 1, workload["concurrent"]))
-    decode_tok_s, per_user_tps, step_s = decode_at(batch_for_metrics)
+    batch_for_metrics = max(1, min(users_slo or users_memory or 1, workload["concurrent"]))
+    operating = operating_at(batch_for_metrics)
 
     constraint_caps = {"memory": users_memory, "decode": users_decode, "prefill": users_prefill}
     binding = min(constraint_caps, key=lambda key: constraint_caps[key])
@@ -669,30 +751,90 @@ def _inference_point(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, 
         "kv_gb_per_request_logical": kv_req_logical / GB,
         "kv_gb_per_request_physical_replica": physical_kv_per_replica / GB,
         "kv_gb_per_request_per_rank": kv_req_rank / GB,
+        "max_memory_context": workload["context"],
+        "average_active_context": avg_context,
+        "kv_gb_at_average_context_logical": kv_avg_logical / GB,
+        "kv_gb_at_average_context_physical_replica": physical_kv_avg_replica / GB,
         "usable_kv_pool_gb_per_replica": max(0.0, kv_pool_per_rank * ranks / GB),
         "usable_kv_pool_gb_per_rank": max(0.0, kv_pool_per_rank / GB),
         "users_per_replica_memory": users_memory,
-        "decode_tok_s_per_replica": decode_tok_s,
-        "decode_tok_s_per_user_at_batch": per_user_tps,
+        "decode_tok_s_per_replica": operating["decode_tok_s"],
+        "decode_tok_s_per_user_at_batch": operating["per_user_tps"],
         "decode_batch_for_metric": batch_for_metrics,
-        "modeled_tpot_ms_at_batch": step_s * 1000.0,
+        "modeled_tpot_ms_at_batch": operating["step_s"] * 1000.0,
+        "decode_base_roofline_step_s": operating["base_step_s"],
+        "decode_analytic_roofline_step_s": operating["analytic_roofline_step_s"],
+        "decode_memory_step_s": operating["memory_s"],
+        "decode_compute_step_s": operating["compute_s"],
+        "decode_min_step_ms": operating["min_step_s"] * 1000.0,
+        "decode_min_step_basis": "A: UNVERIFIED scheduler/kernel-launch floor",
+        "decode_min_step_floor_binds": operating["min_step_floor_binds"],
+        "decode_roofline_binding": operating["roofline_binding"],
+        "decode_bytes_per_step": operating["bytes_step"],
+        "decode_flops_per_step": operating["flops_step"],
         "prefill_tok_s_per_replica": prefill_tok_s,
         "modeled_ttft_s_one_request": ttft_one,
+        "modeled_ttft_s_at_batch": operating["modeled_ttft_s"],
+        "prefill_busy_fraction_at_batch": operating["prefill_busy_fraction"],
+        "request_residence_s_at_batch": operating["residence_s"],
+        "arrival_rate_per_s_at_batch": operating["arrival_rate_per_s"],
         "effective_prefill_tokens_after_prefix_hit": effective_input,
         "users_per_replica_decode_slo": users_decode,
         "users_per_replica_prefill_slo": users_prefill,
         "users_per_replica_slo": users_slo,
         "binding_constraint": binding,
         "memory_fits_one_request": memory_fits_one,
+        "single_stream_tok_s_per_user": single["per_user_tps"],
+        "single_stream_min_step_floor_binds": single["min_step_floor_binds"],
+        "slo_unattainable_reason": slo_unattainable_reason,
         "tp_efficiency": tp_eff, "decode_mbu": decode_mbu,
-        "prefill_mfu": prefill_mfu, "moe_routing_overhead": moe_factor - 1.0,
+        "decode_mfu": decode_mfu, "prefill_mfu": prefill_mfu,
+        "target_util": target_util, "moe_routing_overhead": moe_factor - 1.0,
+    }
+
+
+def _inference_fleet(candidate: Dict[str, Any], plan_concurrent: int,
+                     replicas_min: int, gpus_per_node: int) -> Dict[str, Any]:
+    cap_memory = candidate["users_per_replica_memory"]
+    cap_decode = candidate["users_per_replica_decode_slo"]
+    cap_prefill = candidate["users_per_replica_prefill_slo"]
+    replicas_memory = int(math.ceil(float(plan_concurrent) / cap_memory)) if cap_memory else None
+    replicas_decode = int(math.ceil(float(plan_concurrent) / cap_decode)) if cap_decode else None
+    replicas_prefill = int(math.ceil(float(plan_concurrent) / cap_prefill)) if cap_prefill else None
+    infeasible: List[str] = []
+    if not cap_memory:
+        infeasible.append("memory: one request does not fit")
+    if not cap_prefill:
+        infeasible.append("prefill: batch 1 misses target utilization or TTFT SLO")
+    if infeasible:
+        return {
+            "replicas_memory": replicas_memory, "replicas_decode": replicas_decode,
+            "replicas_prefill": replicas_prefill, "replicas": None, "gpus": None,
+            "nodes": None, "binding": "infeasible", "final_batch": 0,
+            "infeasible": infeasible,
+        }
+    needs = {
+        "memory": replicas_memory or 0, "decode": replicas_decode or 0,
+        "prefill": replicas_prefill or 0, "production_ha": int(replicas_min),
+    }
+    replicas = max(needs.values())
+    gpus_total = replicas * candidate["gpus_per_replica"]
+    return {
+        "replicas_memory": replicas_memory, "replicas_decode": replicas_decode,
+        "replicas_prefill": replicas_prefill, "replicas": replicas,
+        "gpus": gpus_total, "nodes": int(math.ceil(float(gpus_total) / gpus_per_node)),
+        "binding": max(needs, key=lambda key: needs[key]),
+        "final_batch": int(math.ceil(float(plan_concurrent) / replicas)),
+        "infeasible": [],
     }
 
 
 def choose_tp(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, Any],
               weight_precision: str, kv_precision: str, pp: int,
-              gpus_per_node: int, args: argparse.Namespace) -> Tuple[int, Dict[str, Any], List[Dict[str, Any]]]:
-    attempts = []
+              gpus_per_node: int, plan_concurrent: int,
+              args: argparse.Namespace) -> Tuple[int, Dict[str, Any], List[Dict[str, Any]]]:
+    attempts: List[Dict[str, Any]] = []
+    feasible: List[Tuple[int, Dict[str, Any], Dict[str, Any]]] = []
     requested = str(args.tp)
     options = [int(requested)] if requested != "auto" else [1, 2, 4, 8]
     options = [x for x in options if x <= gpus_per_node]
@@ -700,13 +842,50 @@ def choose_tp(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, Any],
         raise CalculatorError("no TP candidate fits the --gpus-per-node domain")
     for tp in options:
         point = _inference_point(model, gpu, workload, weight_precision, kv_precision, tp, pp, args)
-        attempts.append({"tp": tp, "fits_one_request": point["memory_fits_one_request"],
-                         "users_per_replica_memory": point["users_per_replica_memory"],
-                         "weights_gb_per_rank": point["weights_gb_per_rank"],
-                         "usable_kv_pool_gb_per_rank": point["usable_kv_pool_gb_per_rank"]})
+        fleet = _inference_fleet(point, plan_concurrent, args.replicas_min, gpus_per_node)
+        attempts.append({
+            "tp": tp, "fits_one_request": point["memory_fits_one_request"],
+            "users_per_replica_memory": point["users_per_replica_memory"],
+            "users_per_replica_slo": point["users_per_replica_slo"],
+            "replicas": fleet["replicas"], "gpus": fleet["gpus"],
+            "weights_gb_per_rank": point["weights_gb_per_rank"],
+            "usable_kv_pool_gb_per_rank": point["usable_kv_pool_gb_per_rank"],
+        })
         if point["memory_fits_one_request"]:
-            return tp, point, attempts
-    raise CalculatorError("model plus one request does not fit any allowed TP within one node")
+            feasible.append((tp, point, fleet))
+    if not feasible:
+        raise CalculatorError("model plus one request does not fit any allowed TP within one node")
+    if requested != "auto":
+        chosen = feasible[0]
+    else:
+        # Prefer an SLO-feasible fleet, then minimize total GPUs; ties use lower TP.
+        deployable = [item for item in feasible if item[2]["gpus"] is not None]
+        candidates = deployable or feasible
+        chosen = min(candidates, key=lambda item: (
+            item[2]["gpus"] if item[2]["gpus"] is not None else math.inf, item[0]))
+    return chosen[0], chosen[1], attempts
+
+
+def _supports_fp8_kv(gpu: Dict[str, Any]) -> bool:
+    key = str(gpu.get("key", "")).upper()
+    return any(name in key for name in (
+        "H100", "H200", "H20-", "L4-", "L40S", "RTX-PRO", "RTX PRO",
+        "B200", "B300", "GB200", "GB300", "MI300", "MI325", "MI350", "MI355",
+    ))
+
+
+def _recommended_vllm_args(workload: Dict[str, Any], tp: int, gpu_mem_util: float,
+                           kv_precision: str, users_per_replica_slo: int) -> str:
+    max_num_seqs = max(1, int(math.ceil(users_per_replica_slo * 1.2)))
+    values = [
+        "--max-model-len %d" % workload["context"],
+        "--tensor-parallel-size %d" % tp,
+        "--gpu-memory-utilization %.6g" % gpu_mem_util,
+    ]
+    if kv_precision == "fp8":
+        values.append("--kv-cache-dtype fp8")
+    values.extend(["--enable-prefix-caching", "--max-num-seqs %d" % max_num_seqs])
+    return " ".join(values)
 
 
 def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any],
@@ -718,52 +897,65 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
     weight_precision = args.weight_precision or model.native_precision
     kv_precision = args.kv_precision
     gpus_per_node = args.gpus_per_node or _integer(gpu.get("gpus_per_node_default"), 8)
-    tp, point, attempts = choose_tp(model, gpu, workload, weight_precision, kv_precision,
-                                    args.pp, gpus_per_node, args)
     plan_concurrent = int(math.ceil(workload["concurrent"] * (1.0 + args.headroom)))
+    tp, point, attempts = choose_tp(model, gpu, workload, weight_precision, kv_precision,
+                                    args.pp, gpus_per_node, plan_concurrent, args)
+    primary_fleet = _inference_fleet(point, plan_concurrent, args.replicas_min, gpus_per_node)
     cap_memory = point["users_per_replica_memory"]
     cap_decode = point["users_per_replica_decode_slo"]
     cap_prefill = point["users_per_replica_prefill_slo"]
-    replicas_memory = int(math.ceil(float(plan_concurrent) / cap_memory)) if cap_memory else None
-    replicas_decode = int(math.ceil(float(plan_concurrent) / cap_decode)) if cap_decode else None
-    replicas_prefill = int(math.ceil(float(plan_concurrent) / cap_prefill)) if cap_prefill else None
-    infeasible = []
-    if not cap_memory:
-        infeasible.append("memory: one request does not fit")
-    if workload.get("tok_s_per_user") and not cap_decode:
-        infeasible.append("decode SLO: one request is slower than the target")
-    if workload.get("ttft_slo_s") is not None and not cap_prefill:
-        infeasible.append("prefill SLO: one request exceeds TTFT")
-    if infeasible:
-        replicas = None
-        gpus_total = None
-        nodes = None
-        binding = "infeasible"
-        final_batch = 0
-    else:
-        needs = {
-            "memory": replicas_memory or 0,
-            "decode": replicas_decode or 0,
-            "prefill": replicas_prefill or 0,
-            "production_ha": int(args.replicas_min),
+    sensitivity: Dict[str, Any] = {}
+    for mbu in (0.35, 0.65):
+        alternate = _inference_point(model, gpu, workload, weight_precision, kv_precision,
+                                     tp, args.pp, args, decode_mbu_override=mbu)
+        alternate_fleet = _inference_fleet(
+            alternate, plan_concurrent, args.replicas_min, gpus_per_node)
+        sensitivity["decode_mbu_%.2f" % mbu] = {
+            "decode_mbu": mbu,
+            "users_per_replica": alternate["users_per_replica_slo"],
+            "replicas": alternate_fleet["replicas"],
+            "gpus": alternate_fleet["gpus"],
+            "single_stream_tok_s_per_user": alternate["single_stream_tok_s_per_user"],
+            "slo_unattainable_reason": alternate["slo_unattainable_reason"],
         }
-        binding = max(needs, key=lambda key: needs[key])
-        replicas = max(needs.values())
-        gpus_total = replicas * point["gpus_per_replica"]
-        nodes = int(math.ceil(float(gpus_total) / gpus_per_node))
-        final_batch = int(math.ceil(float(plan_concurrent) / replicas))
+    vllm_args = _recommended_vllm_args(
+        workload, tp, args.gpu_mem_util, kv_precision, point["users_per_replica_slo"])
+    kv_fp8_hint = None
+    if kv_precision == "fp16" and _supports_fp8_kv(gpu):
+        hint_tp, hint_point, _ = choose_tp(
+            model, gpu, workload, weight_precision, "fp8", args.pp,
+            gpus_per_node, plan_concurrent, args)
+        hint_fleet = _inference_fleet(
+            hint_point, plan_concurrent, args.replicas_min, gpus_per_node)
+        kv_fp8_hint = {
+            "kv_precision": "fp8", "tp": hint_tp,
+            "users_per_replica": hint_point["users_per_replica_slo"],
+            "replicas": hint_fleet["replicas"], "gpus": hint_fleet["gpus"],
+            "nodes": hint_fleet["nodes"],
+            "vllm_arg": "--kv-cache-dtype fp8",
+        }
+    slo_mark = point["slo_unattainable_reason"]
     point.update({
         "command": "inference", "model": model.name, "model_source": model.source,
         "gpu": gpu["key"], "gpu_catalog_source": gpu_catalog_source,
         "gpu_memory_gb": _number(gpu["memory_gb"]), "gpus_per_node": gpus_per_node,
         "workload": workload, "concurrent_before_headroom": workload["concurrent"],
         "headroom": args.headroom, "planned_concurrent": plan_concurrent,
-        "replicas_memory": replicas_memory, "replicas_decode_slo": replicas_decode,
-        "replicas_prefill_slo": replicas_prefill, "replicas_min": args.replicas_min,
-        "replicas": replicas, "gpus": gpus_total, "nodes": nodes,
-        "binding_constraint": binding, "concurrent_per_replica_final": final_batch,
-        "status": "infeasible" if infeasible else "analytic planning estimate",
-        "infeasible_reasons": infeasible, "tp_attempts": attempts,
+        "replicas_memory": primary_fleet["replicas_memory"],
+        "replicas_decode_slo": primary_fleet["replicas_decode"],
+        "replicas_prefill_slo": primary_fleet["replicas_prefill"],
+        "replicas_min": args.replicas_min,
+        "replicas": primary_fleet["replicas"], "gpus": primary_fleet["gpus"],
+        "nodes": primary_fleet["nodes"], "binding_constraint": primary_fleet["binding"],
+        "concurrent_per_replica_final": primary_fleet["final_batch"],
+        "status": ("infeasible" if primary_fleet["infeasible"] else
+                   "analytic planning estimate; decode SLO unattainable and excluded"
+                   if slo_mark else "analytic planning estimate"),
+        "slo_target_attainable": not bool(slo_mark),
+        "infeasible_reasons": primary_fleet["infeasible"], "tp_attempts": attempts,
+        "sensitivity": sensitivity,
+        "recommended_vllm_args": vllm_args,
+        "kv_fp8_hint": kv_fp8_hint,
         "assumption_status": "UNVERIFIED throughput factors; benchmark before purchase",
     })
     if args.explain:
@@ -775,14 +967,30 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
             (_number(gpu["memory_gb"]), args.gpu_mem_util, point["weights_gb_per_rank"],
              args.framework_overhead_gb, point["usable_kv_pool_gb_per_rank"]),
             "memory users/replica = floor(rank KV pool / rank KV request) = %d" % cap_memory,
-            "decode step = (distinct weight bytes + batch*KV bytes)/(aggregate BW*MBU*TP efficiency)",
+            "max context %d sizes memory; average active context %.6g sizes decode KV reads" %
+            (workload["context"], workload["avg_context"]),
+            "decode roofline = max(bytes/(aggregate BW*MBU), FLOPs/(dense TFLOPS*MFU_decode)); MBU=%.3f and MFU_decode=%.3f are UNVERIFIED planning defaults" %
+            (args.decode_mbu, args.decode_mfu),
             "prefill tok/s = GPU dense FLOP/s*MFU*TP efficiency/(2*active params)",
+            "steady state: W=TTFT_one+OSL/tps; lambda=batch/W; rho_p=lambda*TTFT_one; require rho_p<=%.3f" % args.target_util,
+            "chunked prefill shares the GPU: decode step is inflated by 1/(1-rho_p)",
+            "TTFT at load = TTFT_one*(1+rho_p/(2*(1-rho_p))) using the M/D/1 approximation",
             "prefix hit %.3f affects prefill compute only, not active KV memory" % workload["prefix_hit"],
             "planned concurrency = ceil(%d*(1+%.3f)) = %d" %
             (workload["concurrent"], args.headroom, plan_concurrent),
             "replicas = max(memory=%s, decode=%s, prefill=%s, HA=%d) = %s" %
-            (replicas_memory, replicas_decode, replicas_prefill, args.replicas_min, replicas),
+            (primary_fleet["replicas_memory"], primary_fleet["replicas_decode"],
+             primary_fleet["replicas_prefill"], args.replicas_min, primary_fleet["replicas"]),
         ]
+        if str(args.tp) == "auto":
+            point["explain"].append(
+                "auto TP evaluates every one-request fit and selects the fewest total GPUs (tie: lower TP)")
+        if point["decode_min_step_floor_binds"] or point["single_stream_min_step_floor_binds"]:
+            point["explain"].append(
+                "A: UNVERIFIED %.6g ms scheduler/kernel-launch floor binds the decode step" %
+                args.min_step_ms)
+        if slo_mark:
+            point["explain"].append(slo_mark)
     return point
 
 
@@ -805,6 +1013,9 @@ def calculate_fit(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any
             "slo_breaks_above_concurrency_per_replica": point["users_per_replica_slo"],
             "max_concurrent_memory_total": point["users_per_replica_memory"] * replicas_existing,
             "max_concurrent_slo_total": point["users_per_replica_slo"] * replicas_existing,
+            "single_stream_tok_s_per_user": point["single_stream_tok_s_per_user"],
+            "slo_unattainable_reason": point["slo_unattainable_reason"],
+            "modeled_ttft_s_at_slo_capacity": point["modeled_ttft_s_at_batch"],
             "saturates_first": point["binding_constraint"],
         })
     feasible = [x for x in options if x["fits"]]
@@ -813,12 +1024,30 @@ def calculate_fit(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any
         selected = feasible[0] if feasible else None
     else:
         selected = next((x for x in feasible if x["tp"] == int(requested)), None)
+    if selected:
+        saturation_reasons = {
+            "memory": "KV memory capacity is the first limit as concurrency grows.",
+            "decode": "Per-user decode throughput reaches its SLO limit before memory or prefill capacity.",
+            "prefill": "Prefill utilization or TTFT reaches its limit before memory or decode capacity.",
+        }
+        saturation_reason = saturation_reasons.get(
+            selected["saturates_first"], "The selected layout reaches its modeled SLO capacity first.")
+        recommended_args = _recommended_vllm_args(
+            workload, selected["tp"], args.gpu_mem_util, args.kv_precision,
+            selected["slo_breaks_above_concurrency_per_replica"])
+    else:
+        saturation_reason = "No allowed TP layout fits one maximum-context request on the existing GPUs."
+        recommended_args = None
     result: Dict[str, Any] = {
         "command": "fit", "model": model.name, "gpu": gpu["key"],
         "gpu_catalog_source": gpu_catalog_source, "existing_gpus": args.gpus,
         "gpus_per_node": gpn, "context": workload["context"],
+        "max_memory_context": workload["context"],
+        "average_active_context": workload["avg_context"],
         "feasible_tp_options": [x["tp"] for x in feasible], "tp_options": options,
         "selected": selected, "what_saturates_first": selected["saturates_first"] if selected else "memory fit",
+        "what_saturates_first_reason": saturation_reason,
+        "recommended_vllm_args": recommended_args,
         "status": "fits" if selected else "does not fit",
     }
     if args.explain:
@@ -857,23 +1086,29 @@ def _adapter_params(model: ModelSpec, rank: int) -> Tuple[float, str]:
 
 
 def _activation_bytes(model: ModelSpec, seq_len: int, batch: int,
-                      grad_checkpointing: bool) -> Tuple[float, str]:
+                      grad_checkpointing: bool,
+                      flash_attention: bool = True) -> Tuple[float, str]:
     h = model.hidden_size or (model.attention_heads * model.head_dim) or (model.kv_heads * model.head_dim)
     heads = model.attention_heads or model.kv_heads
     if not (h and heads and model.layers):
         raise CalculatorError("fine-tuning activation math needs hidden size, attention heads, and layers")
     if grad_checkpointing:
         return float(2 * seq_len * batch * h * model.layers), "2*s*b*h*L checkpoint floor"
+    if flash_attention:
+        value = model.layers * seq_len * batch * h * 34
+        return float(value), "FlashAttention linear-in-sequence no-checkpoint estimate: 34*L*s*b*h"
     value = model.layers * seq_len * batch * h * (34 + 5 * heads * seq_len / float(h))
     return float(value), "pre-FlashAttention no-checkpoint activation estimate"
+
+
+def _next_power_of_two(value: int) -> int:
+    return 1 if value <= 1 else 1 << (value - 1).bit_length()
 
 
 def calculate_finetune(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any],
                        gpu_catalog_source: str) -> Dict[str, Any]:
     _validate_factors(args)
     budget = _number(gpu["memory_gb"]) * GB * args.gpu_mem_util
-    activation, activation_basis = _activation_bytes(model, args.seq_len, args.batch_per_gpu,
-                                                     args.grad_checkpointing)
     train_state_bpp = finetune_bytes_per_param(args.method, args.optimizer)
     adapter_params = 0.0
     adapter_basis = "not applicable"
@@ -890,14 +1125,58 @@ def calculate_finetune(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str
             base_checkpoint = model.params_total_b * GB * precision_bytes(precision)
         persistent = base_checkpoint + adapter_params * train_state_bpp
         trainable_params = adapter_params
-    available_for_sharded = budget - activation - args.framework_overhead_gb * GB
-    if available_for_sharded <= 0:
-        minimum = None
-        per_gpu = None
-    else:
+    framework = args.framework_overhead_gb * GB
+
+    def training_plan(checkpointing: bool) -> Dict[str, Any]:
+        requested_activation, basis = _activation_bytes(
+            model, args.seq_len, args.batch_per_gpu, checkpointing, args.flash_attention)
+        effective_seq = args.seq_len
+        activation = requested_activation
+        adjustment = None
+        if activation > budget:
+            reason = (
+                "activation %.6g GB > budget %.6g GB at micro-batch %d / seq %d — "
+                "reduce seq-len, enable checkpointing, or use a larger-memory GPU"
+                % (activation / GB, budget / GB, args.batch_per_gpu, args.seq_len))
+            return {
+                "enabled": checkpointing,
+                "requested_activation_gb_per_gpu": requested_activation / GB,
+                "activation_gb_per_gpu": activation / GB,
+                "activation_basis": basis,
+                "effective_seq_len_per_step": effective_seq,
+                "sequence_adjustment_note": None,
+                "minimum_gpus": None, "recommended_gpus": None,
+                "memory_gb_per_gpu_at_minimum": None,
+                "fits_single_gpu": False, "infeasible_reason": reason,
+            }
+        available_for_sharded = max(1.0, budget - activation - framework)
         minimum = max(1, int(math.ceil(persistent / available_for_sharded)))
-        per_gpu = persistent / minimum + activation + args.framework_overhead_gb * GB
-    recommended = minimum
+        recommended = _next_power_of_two(minimum)
+        if args.method == "full" and model.params_total_b > 13:
+            recommended = max(2, recommended)
+        per_gpu = persistent / minimum + activation + framework
+        return {
+            "enabled": checkpointing,
+            "requested_activation_gb_per_gpu": requested_activation / GB,
+            "activation_gb_per_gpu": activation / GB,
+            "activation_basis": basis,
+            "effective_seq_len_per_step": effective_seq,
+            "sequence_adjustment_note": adjustment,
+            "minimum_gpus": minimum, "recommended_gpus": recommended,
+            "memory_gb_per_gpu_at_minimum": per_gpu / GB,
+            "fits_single_gpu": (persistent + requested_activation + framework <= budget),
+            "infeasible_reason": None,
+        }
+
+    with_checkpointing = training_plan(True)
+    without_checkpointing = training_plan(False)
+    selected = with_checkpointing if args.grad_checkpointing else without_checkpointing
+    activation = selected["activation_gb_per_gpu"] * GB
+    activation_basis = selected["activation_basis"]
+    minimum = selected["minimum_gpus"]
+    recommended = selected["recommended_gpus"]
+    per_gpu = (selected["memory_gb_per_gpu_at_minimum"] * GB
+               if selected["memory_gb_per_gpu_at_minimum"] is not None else None)
     peak = _number(gpu.get("fp16_dense_tflops"), 0)
     flops_multiplier = 6.0 if args.method == "full" else 4.0
     flops_per_token = flops_multiplier * model.params_total_b * GB
@@ -916,24 +1195,47 @@ def calculate_finetune(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str
         "trainable_params": int(trainable_params),
         "persistent_state_gb_total": persistent / GB,
         "activation_gb_per_gpu": activation / GB, "activation_basis": activation_basis,
+        "activation_gb_per_gpu_with_grad_checkpointing": with_checkpointing["requested_activation_gb_per_gpu"],
+        "activation_gb_per_gpu_without_grad_checkpointing": without_checkpointing["requested_activation_gb_per_gpu"],
+        "grad_checkpointing": bool(args.grad_checkpointing),
+        "grad_checkpointing_comparison": {
+            "with": with_checkpointing, "without": without_checkpointing,
+        },
+        "flash_attention": bool(args.flash_attention),
+        "requested_seq_len": args.seq_len,
+        "effective_seq_len_per_step": selected["effective_seq_len_per_step"],
+        "micro_batch": args.batch_per_gpu,
+        "sequence_adjustment_note": selected["sequence_adjustment_note"],
         "gpu_memory_budget_gb": budget / GB,
+        "minimum_gpus": minimum,
         "minimum_gpus_fsdp_zero3": minimum, "recommended_gpus": recommended,
         "memory_gb_per_gpu_at_minimum": per_gpu / GB if per_gpu is not None else None,
+        "fits_single_gpu": selected["fits_single_gpu"],
+        "infeasible_reason": selected["infeasible_reason"],
+        "qlora_4bit_base_size_gb": base_checkpoint / GB if args.method == "qlora" else None,
         "training_mfu": args.training_mfu, "training_flops_per_token": flops_per_token,
         "estimated_tokens_s_per_gpu": tokens_s_per_gpu,
         "dataset_tokens_all_epochs": total_tokens, "estimated_wall_clock_hours": wall_hours,
         "checkpoint_size_gb": checkpoint / GB,
         "host_ram_note": "A: stage at least 2x base checkpoint plus dataloader/runtime; measure trainer peak.",
         "storage_note": "A: reserve base checkpoint plus at least three output/checkpoint generations.",
-        "status": "analytic lower bound; activation/kernel/collective peaks require profiling",
+        "status": ("infeasible" if selected["infeasible_reason"] else
+                   "analytic lower bound; activation/kernel/collective peaks require profiling"),
     }
     if args.explain:
         result["explain"] = [
             "persistent state = %.6g GB" % (persistent / GB),
             "activation = %s = %.6g GB/rank" % (activation_basis, activation / GB),
-            "min N solves persistent/N + activation + framework <= %.6g GB" % (budget / GB),
-            "time = tokens*epochs/(N*per-GPU tokens/s); %gP FLOPs/token approximation" % flops_multiplier,
         ]
+        if selected["infeasible_reason"]:
+            result["explain"].append(selected["infeasible_reason"])
+        else:
+            result["explain"].extend([
+                "min N solves persistent/N + activation + framework <= %.6g GB" % (budget / GB),
+                "recommended GPUs = next power of two >= %d%s" %
+                (minimum, "; full FT >13B also requires at least 2" if args.method == "full" and model.params_total_b > 13 else ""),
+                "time = tokens*epochs/(N*per-GPU tokens/s); %gP FLOPs/token approximation" % flops_multiplier,
+            ])
     return result
 
 
@@ -1052,6 +1354,12 @@ def calculate_cost(args: argparse.Namespace) -> Dict[str, Any]:
     }
     if args.provider and not rows:
         result["status_detail"] = "no priced row for provider %s" % args.provider
+    if any((row["one_year_reserved_monthly_usd"] > row["on_demand_monthly_usd"] or
+            row["three_year_reserved_monthly_usd"] > row["on_demand_monthly_usd"])
+           for row in rows):
+        result["reserved_cost_note"] = (
+            "Reserved monthly can exceed on-demand monthly here because reserved capacity bills 24/7."
+        )
     if args.explain:
         result["explain"] = [
             "OD monthly = GPUs*rate*hours_per_month*uptime_fraction.",
@@ -1111,10 +1419,39 @@ def _flatten(data: Any, prefix: str = "") -> Iterable[Tuple[str, Any]]:
         yield prefix or "value", data
 
 
+def _render_inference_md(result: Dict[str, Any]) -> str:
+    rows = result.get("comparisons") if result.get("command") == "inference-comparison" else [result]
+    lines = [
+        "| GPU | TP | Weights GB | KV/request GB | Users/replica memory | Users/replica SLO | Binding | Replicas | GPUs | Nodes | tok/s/user | TTFT s |",
+        "|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|",
+    ]
+    for row in rows:
+        values = [
+            row.get("gpu"), row.get("tp"), row.get("weights_gb"),
+            row.get("kv_gb_per_request_physical_replica"),
+            row.get("users_per_replica_memory"), row.get("users_per_replica_slo"),
+            row.get("binding_constraint"), row.get("replicas"), row.get("gpus"),
+            row.get("nodes"), row.get("decode_tok_s_per_user_at_batch"),
+            row.get("modeled_ttft_s_at_batch"),
+        ]
+        shown = [_display_value(value).replace("|", "\\|") for value in values]
+        lines.append("| %s |" % " | ".join(shown))
+    explanations: List[str] = []
+    for row in rows:
+        for item in row.get("explain") or []:
+            prefix = "%s: " % row.get("gpu") if len(rows) > 1 else ""
+            explanations.append("- %s%s" % (prefix, str(item)))
+    if explanations:
+        lines.extend(["", "Explain:", ""] + explanations)
+    return "\n".join(lines)
+
+
 def render(result: Dict[str, Any], output_format: str) -> str:
     if output_format == "json":
         return json.dumps(result, indent=2, sort_keys=True)
     if output_format == "md":
+        if result.get("command") in ("inference", "inference-comparison"):
+            return _render_inference_md(result)
         lines = ["| Metric | Value |", "|---|---:|"]
         for key, value in _flatten(result):
             shown = _display_value(value).replace("|", "\\|").replace("\n", " ")
@@ -1173,7 +1510,7 @@ def _add_precision_args(parser: argparse.ArgumentParser, include_kv: bool = True
 
 def _add_parallel_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--tp", choices=("auto", "1", "2", "4", "8"), default="auto",
-                        help="Tensor parallel degree; auto picks smallest one-request fit within a node.")
+                        help="Tensor parallel degree; auto minimizes total fleet GPUs across one-request fits (tie: lower TP).")
     parser.add_argument("--pp", type=int, default=1, help="Pipeline parallel degree (default 1).")
     parser.add_argument("--replicas-min", type=int, default=DEFAULT_REPLICAS_MIN,
                         help="Production HA floor (default 2; set 1 for non-HA experiments).")
@@ -1191,6 +1528,8 @@ def _add_workload_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--input-tokens", type=int, help="Input tokens/model call.")
     parser.add_argument("--output-tokens", type=int, help="Generated tokens/model call.")
     parser.add_argument("--context", type=int, help="Maximum served resident context; must cover ISL+OSL.")
+    parser.add_argument("--avg-context", type=float,
+                        help="Average active context used for decode KV reads; default ISL+OSL/2.")
     parser.add_argument("--prefix-hit", type=float,
                         help="Expected prefill token-hit fraction 0..1; does not reduce active KV memory.")
     parser.add_argument("--ttft-slo-s", type=float, help="Time-to-first-token objective in seconds.")
@@ -1206,9 +1545,15 @@ def _add_realism_args(parser: argparse.ArgumentParser, training: bool = False) -
                             help="UNVERIFIED training MFU planning value (default 0.30).")
     else:
         parser.add_argument("--decode-mbu", type=float, default=DEFAULT_DECODE_MBU,
-                            help="UNVERIFIED achieved HBM fraction (default 0.40).")
+                            help="UNVERIFIED achieved HBM fraction (default 0.50; sensitivity 0.35/0.65).")
+        parser.add_argument("--decode-mfu", type=float, default=DEFAULT_DECODE_MFU,
+                            help="UNVERIFIED achieved dense decode FLOP fraction (default 0.40).")
+        parser.add_argument("--min-step-ms", type=float, default=DEFAULT_MIN_STEP_MS,
+                            help="A: UNVERIFIED scheduler/kernel-launch decode-step floor (default 5 ms).")
         parser.add_argument("--prefill-mfu", type=float, default=DEFAULT_PREFILL_MFU,
                             help="UNVERIFIED achieved dense FLOP fraction (default 0.40).")
+        parser.add_argument("--target-util", type=float, default=DEFAULT_CAPACITY_UTIL,
+                            help="Steady-state prefill busy-fraction ceiling (default 0.70).")
         parser.add_argument("--moe-routing-overhead", type=float, default=DEFAULT_MOE_ROUTING_OVERHEAD,
                             help="Extra MoE traffic/compute fraction; default 0, override from benchmark.")
         parser.add_argument("--tp-efficiency", type=float,
@@ -1236,8 +1581,16 @@ def build_parser() -> argparse.ArgumentParser:
     tune.add_argument("--gpu-mem-util", type=float, default=DEFAULT_GPU_MEM_UTIL)
     tune.add_argument("--method", choices=("full", "lora", "qlora"), required=True)
     tune.add_argument("--seq-len", type=int, default=4096)
-    tune.add_argument("--batch-per-gpu", type=int, default=1)
-    tune.add_argument("--grad-checkpointing", action="store_true")
+    tune.add_argument("--batch-per-gpu", "--micro-batch", dest="batch_per_gpu",
+                      type=int, default=1, help="Sequences per GPU micro-step (default 1).")
+    checkpointing = tune.add_mutually_exclusive_group()
+    checkpointing.add_argument("--grad-checkpointing", dest="grad_checkpointing",
+                               action="store_true", help="Enable activation checkpointing (default).")
+    checkpointing.add_argument("--no-grad-checkpointing", dest="grad_checkpointing",
+                               action="store_false", help="Disable activation checkpointing.")
+    tune.set_defaults(grad_checkpointing=True, flash_attention=True)
+    tune.add_argument("--no-flash-attention", dest="flash_attention", action="store_false",
+                      help="Use the legacy pre-FlashAttention sequence-squared activation formula.")
     tune.add_argument("--optimizer", choices=("adamw", "adamw8bit"), default="adamw")
     tune.add_argument("--lora-rank", type=int, default=DEFAULT_LORA_RANK)
     tune.add_argument("--tokens", type=float, required=True, help="Dataset non-padding tokens per epoch.")

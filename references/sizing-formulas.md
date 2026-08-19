@@ -8,10 +8,10 @@ Implementation: `scripts/size.py`. Research basis: `research/02-sizing-math.md`.
 2. Resolve a GPU from `references/gpu-catalog.json`; when absent, use the six-row built-in table and emit a warning.
 3. Apply use-case ISL, OSL, context, prefix, SLO, and population defaults unless the CLI overrides them.
 4. Resolve physical weight and KV precision.
-5. Enumerate TP in `1,2,4,8`, limited to one node/domain; `auto` selects the smallest one-request memory fit.
+5. Enumerate TP in `1,2,4,8` within one node/domain and keep every one-request fit.
 6. Calculate the limiting rank's weights, runtime budget, and layer-wise cache.
-7. Calculate memory concurrency, bandwidth-bound decode, compute-bound prefill, and SLO concurrency.
-8. Apply concurrency headroom and take the maximum memory/decode/prefill/HA replica count.
+7. Calculate memory concurrency, average-context decode roofline, prefill, and their coupled steady-state SLO capacity.
+8. For each fit, apply headroom and take the maximum memory/decode/prefill/HA replicas; `auto` minimizes total GPUs (tie: lower TP).
 9. Multiply replicas by `TP*PP`, then round GPUs to nodes.
 
 ## Model and weight memory
@@ -49,10 +49,8 @@ MLA latent cache is treated as TP-replicated. Backend-specific layouts, such as 
 For Mamba-1/Mamba-2, the exact physical state needs fields not present in the current `hf_lookup.py` profile schema. The CLI sizes attention layers and marks recurrent state **UNVERIFIED/omitted** rather than inventing it. Required future per-rank shapes are:
 
 ```text
-Mamba1: conv=(d_inner/TP, kernel-1); ssm=(d_inner/TP, d_state)
-Mamba2: conv=((d_inner+2*n_groups_padded*d_state)/TP, kernel-1+n_spec)
-        ssm=(n_heads/TP, head_dim, d_state)
-state_bytes = state_slots * sum(product(shape)*dtype_bytes)
+Mamba1: conv=(d_inner/TP,kernel-1); ssm=(d_inner/TP,d_state)
+Mamba2: conv=((d_inner+2*n_groups_padded*d_state)/TP,kernel-1+n_spec); ssm=(n_heads/TP,head_dim,d_state); state=slots*sum(product(shape)*bytes)
 ```
 Sources: [PagedAttention/KV formula](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2025/EECS-2025-192.pdf), [vLLM hybrid cache](https://docs.vllm.ai/en/latest/design/hybrid_kv_cache_manager/), [vLLM MLA cache interface](https://github.com/vllm-project/vllm/blob/main/vllm/v1/kv_cache_interface.py), [vLLM Mamba shapes](https://github.com/vllm-project/vllm/blob/main/vllm/model_executor/layers/mamba/mamba_utils.py).
 
@@ -71,33 +69,35 @@ Unavailable memory shown as overhead is `(1-gpu_mem_util)*VRAM + explicit framew
 ## Decode, prefill, and SLO capacity
 
 ```text
+avg_ctx = ISL + OSL/2                         # or --avg-context
 weight_bytes_step_dense = all resident weights once
 weight_bytes_step_MoE = min(total_weight_bytes, active_weight_bytes*batch)
-bytes_step = weight_bytes_step + batch*physical_KV_request_bytes
-aggregate_BW = GPU_BW * ranks * decode_MBU * TP_efficiency
-decode_step_s = bytes_step / aggregate_BW
-decode_tok_s_replica = batch / decode_step_s
-decode_tok_s_user = 1 / decode_step_s
-
+bytes_step = weight_bytes_step + batch*KV_bytes(avg_ctx)
+attention_FLOPs = 2*batch*avg_ctx*attention_layers*query_heads*head_dim*2
+FLOPs_step = 2*P_active*batch + attention_FLOPs
+base_decode_step = max(bytes_step/(aggregate_BW*MBU), FLOPs_step/(aggregate_dense_FLOPS*MFU_decode), min_step)
 prefill_FLOPs_per_token = 2 * P_active * (1 + MoE_overhead)
 aggregate_compute = dense_peak * ranks * prefill_MFU * TP_efficiency
 prefill_tok_s = aggregate_compute / prefill_FLOPs_per_token
 effective_ISL = ISL * (1-prefix_hit)
 TTFT_one = effective_ISL / prefill_tok_s
+W(b) = TTFT_one + OSL/tps_user(b)
+lambda(b) = b/W(b)
+rho_p(b) = lambda(b)*effective_ISL/prefill_tok_s
+coupled_decode_step(b) = base_decode_step(b)/(1-rho_p(b))
+TTFT_load(b) = TTFT_one*(1 + rho_p(b)/(2*(1-rho_p(b))))
 ```
-For each SLO, binary search the largest batch up to memory capacity that still meets tokens/user (or TPOT). Prefill capacity is `floor(TTFT_SLO*prefill_tok_s/effective_ISL)`. If one request misses an SLO, extra replicas cannot fix it and the result is `infeasible`. The equations omit attention FLOPs and queue/network/API time; they are lower-bound planning models. Source: [vLLM architecture](https://vllm.ai/blog/2025-09-05-anatomy-of-vllm), [inference roofline discussion](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2025/EECS-2025-192.pdf).
+Iterate the last three equations for each batch and select the largest memory-fit `b` with `rho_p<=target_util`, modeled TTFT within SLO, and per-user decode rate within SLO. Chunked prefill consumes the same GPU time as decode, hence the `1/(1-rho_p)` coupling. Max context sizes memory; average active context sizes decode KV traffic. If batch 1 misses decode tps, report it and exclude that unattainable constraint from fleet capacity. The decode step has a 5 ms `A: UNVERIFIED` scheduler/kernel floor; MBU/MFU are also **UNVERIFIED**, with MBU 0.35/0.65 fleet sensitivity. Queue/network/API time remains omitted. Sources: [vLLM architecture](https://vllm.ai/blog/2025-09-05-anatomy-of-vllm), [inference roofline discussion](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2025/EECS-2025-192.pdf).
 
 ## Population, replicas, and nodes
 
 Population defaults are copied from `references/use-case-profiles.md` and marked `A:`:
 
 ```text
-lambda = total_users * active_fraction * requests_or_tasks_per_hour
-         * calls_per_task * fanout / 3600
+lambda = total_users*active_fraction*requests_or_tasks_per_hour*calls_per_task*fanout/3600
 C_raw = lambda * model_call_residence_seconds
 C_default = ceil(C_raw * 1.30)
 C_plan = ceil(C_default_or_explicit * (1 + headroom))
-
 R_memory = ceil(C_plan/users_memory)
 R_decode = ceil(C_plan/users_decode_SLO)
 R_prefill = ceil(C_plan/users_prefill_SLO)
@@ -112,8 +112,11 @@ The 1.30 use-case burst reserve and 0.20 calculator headroom are separately visi
 | Constant | Default | Status/source |
 |---|---:|---|
 | GPU memory utilization | 0.90 | UNVERIFIED conservative policy; report §3.3; [vLLM default is 0.92](https://docs.vllm.ai/en/latest/configuration/engine_args/). |
-| Decode MBU | 0.40 | UNVERIFIED; sensitivity 0.25–0.65; report §3.3. |
+| Decode MBU | 0.50 | UNVERIFIED; sensitivity 0.35/0.65; round-1 review default. |
+| Decode MFU | 0.40 | UNVERIFIED decode roofline planning factor. |
+| Minimum decode step | 5 ms | A: UNVERIFIED scheduler/kernel-launch floor; `--min-step-ms`. |
 | Prefill MFU | 0.40 | UNVERIFIED; sensitivity 0.25–0.60; report §3.3. |
+| Prefill target utilization | 0.70 | UNVERIFIED queueing headroom; override with `--target-util`. |
 | Training MFU | 0.30 | UNVERIFIED worked-example value; report §5.5. |
 | TP efficiency 1/2/4/8 | 1.00/0.95/0.90/0.85 | UNVERIFIED interpolation ending at report's 0.85 value. |
 | MoE routing overhead | 0.00 | No portable sourced value; explicit override. |
@@ -133,17 +136,17 @@ full_persistent = 16*P
 LoRA_A = rank * sum_adapted_layers(d_in+d_out)
 LoRA_persistent = BF16_base + 16*A
 QLoRA_persistent = P*(4.127/8) + 16*A
-
 checkpoint_activation_floor = 2*sequence*microbatch*hidden*layers
-old_no_checkpoint = L*s*b*h*(34 + 5*heads*s/h)
+flash_no_checkpoint = 34*L*sequence*microbatch*hidden
+pre_flash_no_checkpoint = L*s*b*h*(34 + 5*heads*s/h) # only --no-flash-attention
 minimum_N = smallest N with persistent/N + activation + framework <= VRAM*u
-
+recommended_N = next_power_of_two(minimum_N)          # and >=2 for >13B full FT
 full_FLOPs/token = 6P                 # UNVERIFIED approximation
 LoRA_or_QLoRA_FLOPs/token = 4P        # UNVERIFIED approximation
 tokens/s/GPU = dense_BF16_peak*training_MFU / FLOPs_per_token
 hours = dataset_tokens*epochs/(tokens/s/GPU*N*3600)
 ```
-ZeRO-3/FSDP is modeled as ideal persistent-state sharding; all-gathers, collectives, temporary kernels, allocator state, and actual activation sharding are not included. Sources: [Hugging Face memory anatomy](https://huggingface.co/docs/transformers/model_memory_anatomy), [DeepSpeed ZeRO](https://www.deepspeed.ai/tutorials/zero/), [PyTorch FSDP](https://docs.pytorch.org/docs/stable/fsdp.html).
+FlashAttention is the default activation model; gradient checkpointing and microbatch 1 default on, and output compares checkpointing on/off. If activation alone exceeds rank budget, the selected plan returns `infeasible_reason` with the activation, budget, microbatch, and sequence rather than inventing a huge fleet. ZeRO-3/FSDP is ideal persistent-state sharding; all-gathers, collectives, temporary kernels, allocator state, and actual activation sharding are omitted. Sources: [FlashAttention](https://arxiv.org/abs/2205.14135), [Hugging Face memory anatomy](https://huggingface.co/docs/transformers/model_memory_anatomy), [DeepSpeed ZeRO](https://www.deepspeed.ai/tutorials/zero/), [PyTorch FSDP](https://docs.pytorch.org/docs/stable/fsdp.html).
 
 ## Embeddings and cost
 
@@ -159,25 +162,24 @@ TCO_year = GPU_capex/years + power_year
 owned_GPU_hour = TCO_year/(GPUs*8760*utilization)
 crossover_u = TCO_year/(GPUs*8760*cloud_rate)
 ```
-
-Every cost output is stamped `indicative` with the retrieval date in `references/cost-defaults.json`. Missing cost data returns `cost data unavailable`.
+Every cost output is stamped `indicative` with the retrieval date in `references/cost-defaults.json`. Missing cost data returns `cost data unavailable`; output notes when 24/7 reserved billing exceeds utilization-adjusted on-demand monthly cost.
 
 ## Reproducible worked examples
 
-Llama 3.3 70B, BF16 weights/KV, 60 concurrent, 16,384 context, default 20% headroom and two-replica HA:
+Llama 3.3 70B, FP8 weights/BF16 KV, 60 concurrent, 6,000/500 tokens, 16,384 max context, default 20% headroom and HA:
 
 ```text
 python3 scripts/size.py inference --model meta-llama/Llama-3.3-70B-Instruct \
   --compare-gpus H100-80GB,H200-141GB --concurrent 60 --context 16384 \
-  --input-tokens 8000 --output-tokens 500 --format json
+  --input-tokens 6000 --output-tokens 500 --weight-precision fp8 --ttft-slo-s 2 --tok-s-per-user 20 --format md
 ```
 
-| GPU | Auto TP | Memory users/replica | Replicas | GPUs | Nodes |
-|---|---:|---:|---:|---:|---:|
-| H100 80 GB | 4 | 27 | 3 | 12 | 2 |
-| H200 141 GB | 2 | 20 | 4 | 8 | 1 |
+| GPU | Auto TP | Memory/SLO users per replica | Binding | Replicas | GPUs | Nodes |
+|---|---:|---:|---|---:|---:|---:|
+| H100 80 GB | 4 | 40/40 | memory | 2 | 8 | 1 |
+| H200 141 GB | 2 | 34/22 | decode | 4 | 8 | 1 |
 
-The different TP choices follow the required “smallest one-request fit” policy; auto TP does not search for minimum fleet GPUs.
+Auto TP reports memory/SLO users, replicas, and GPUs for every fitting TP, then minimizes GPUs. On H200 TP2 and TP4 both use eight GPUs, so the lower-TP tie break selects TP2. For supported GPUs, BF16/FP16 KV results include an FP8-KV users/GPU hint; `fit` emits deployable vLLM args and a saturation reason.
 
 GPT-OSS-120B, native MXFP4 payload, BF16 KV, one 131,072-token request, non-HA:
 
@@ -191,18 +193,17 @@ Result: TP=1; scalar weights=62.065 GB; hybrid KV/request=4.837 GB; rank KV pool
 
 Nominal 8B, sequence 4,096, microbatch 1, rank-16 q/k/v/o+MLP adapters, gradient checkpoint floor, 30M tokens, H100:
 
-| Method | Persistent GB | Activation GB/rank | Analytic min GPUs | Compute-only hours |
+| Method | Persistent GB | Activation GB/rank | Min/recommended GPUs | Compute-only hours |
 |---|---:|---:|---:|---:|
-| Full | 128.000 | 1.074 | 2 | 0.674 |
-| LoRA | 16.671 | 1.074 | 1 | 0.898 |
-| QLoRA | 4.798 | 1.074 | 1 | 0.898 |
+| Full | 128.000 | 1.074 | 2/2 | 0.674 |
+| LoRA | 16.671 | 1.074 | 1/1 | 0.898 |
+| QLoRA | 4.798 | 1.074 | 1/1 | 0.898 |
 
 ## Differences from gpu-calc
 
 - Layer-wise full/sliding/MLA math replaces one standard-attention scalar.
 - Limiting-rank TP/PP placement and KV-head replication replace pooled VRAM-only fit.
-- Exact block/profile inputs are preferred; no fixed 0.95 PagedAttention efficiency is applied.
-- Prefix hit reduces prefill compute, not per-request KV memory.
+- Exact block/profile inputs replace fixed PagedAttention efficiency; prefix hit reduces prefill compute, not per-request KV memory.
 - SLO-qualified decode/prefill capacity and arrivals supplement memory concurrency.
 - The 8%/0.5 GB overhead and fixed 1.20 replica multiplier are replaced by explicit memory utilization, profiled overhead, and visible headroom.
 
@@ -210,10 +211,9 @@ Nominal 8B, sequence 4,096, microbatch 1, rank-16 q/k/v/o+MLP adapters, gradient
 
 - Physical checkpoint scales, padding, mixed tensor dtypes, tied tensors, vision/audio towers, draft models, and adapter multiplexing unless supplied by the selected profile/flags.
 - Exact Mamba/linear recurrent state, ReplaySSM, speculative-state buffers, hybrid page padding, cache block rounding, prefix identities/residency, KV offload, or disaggregated KV transfer.
-- Attention FLOPs, logits, sampling, scheduler/API/network time, queue distributions, collectives, expert-routing skew, and cross-node fabric contention.
+- Exact attention/kernel traffic, logits, sampling, scheduler/API/network time, queue distributions, collectives, expert-routing skew, and cross-node fabric contention.
 - Kernel/backend/quantization compatibility, accuracy, measured MFU/MBU, percentile TTFT/TPOT, or SLO goodput.
 - Training all-gather/bucket/transient/allocator peaks, recomputation cost, sequence/pipeline parallel activation changes, dataloader or checkpoint I/O.
-- Embedding batch limits, tokenizer cost, model-specific kernels, CPU break-even, reranker pairs/s, or vector database capacity.
-- Complete server capex, support, colo, operations, software/OpenShift subscriptions, taxes, residual value, or price drift.
+- Embedding batch limits, tokenizer cost, model-specific kernels, CPU break-even, reranker/vector capacity; complete server capex, support, colo, operations, software, taxes, residual value, or price drift.
 
 Before purchase, profile loaded memory and run arrival-rate load tests on the exact checkpoint, engine, GPU topology, precision, ISL/OSL distribution, prefix locality, and requested percentiles.

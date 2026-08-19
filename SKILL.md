@@ -50,8 +50,9 @@ size each tier separately, then combine.
 
 ### 2. Interview — only decision-changing questions
 
-Follow `references/interview.md`. Batch related questions (≤4 per round; use the structured question
-tool if the harness has one); stop asking once telemetry or policy answers it. The minimum set is:
+Follow `references/interview.md` — 15 candidate questions in 4 rounds of ≤4 (use the structured
+question tool if the harness has one); most engagements need 2–3 rounds because the opening message
+already answers several. Stop asking once telemetry or policy answers a question. The set is:
 workload · demand evidence (measured peak vs total seats) · peak pattern · context/ISL+OSL class ·
 SLO class · capability gate · where it runs (on-prem/cloud/hybrid, platform = RHOAI default) ·
 origin and licence restrictions · existing/preferred hardware · HA & growth horizon · auxiliary
@@ -79,16 +80,24 @@ An origin of `UNKNOWN` or a licence of `other` is a flag to resolve, not to skip
 ### 4. Size — the calculator does the math
 
 ```bash
-python3 $SKILL/scripts/size.py inference --model <hf-id|profile.json> --gpu H100-80GB \
-    --use-case <profile> --concurrent <N> --input-tokens <ISL> --output-tokens <OSL> --context <max-model-len> \
+# use-case keys: internal-chatbot rag customer-support ide-fim developer-chat agentic-coding agentic-workflow
+#                summarization classification embeddings image speech   (each sets ISL/OSL/context/SLO defaults)
+python3 $SKILL/scripts/size.py inference --model <hf-id|--profile models/x.json> --gpu H100-80GB \
+    --use-case <key> (--concurrent <in-flight> | --total-users <N>) [--input-tokens ISL --output-tokens OSL --context <max-model-len>] \
     [--weight-precision fp8] [--kv-precision fp8] [--tp auto] [--prefix-hit 0.3] [--ttft-slo-s 2 --tok-s-per-user 20] \
-    --compare-gpus H100-80GB,H200-141GB,L40S-48GB --explain --format md
-python3 $SKILL/scripts/size.py fit --model <id> --gpu L40S-48GB --gpus 4 --context 16384 --explain   # existing hardware
-python3 $SKILL/scripts/size.py finetune --model <id> --method lora --seq-len 4096 --tokens 200M --epochs 3 --gpu H100-80GB --explain
-python3 $SKILL/scripts/size.py embed --model <embedder> --chunks 1200000 --avg-tokens 400 --deadline-hours 4 --qps 20
+    --compare-gpus H100-80GB,H200-141GB,B200-180GB --format md            # add --explain / --format json to keep the trace
+python3 $SKILL/scripts/size.py fit --model <id> --gpu L40S-48GB --gpus 4 --context 16384 --input-tokens 6000 --output-tokens 300 --tok-s-per-user 20 --format md   # existing hardware
+python3 $SKILL/scripts/size.py finetune --model <id> --method lora|qlora|full --seq-len 4096 --tokens 200000000 --epochs 3 --gpu H100-80GB --format md
+python3 $SKILL/scripts/size.py embed --model <embedder-id> --chunks 1200000 --avg-tokens 400 --deadline-hours 4 --qps 20 --gpu L40S-48GB
 python3 $SKILL/scripts/size.py cost --gpu H100-80GB --gpus 16 --provider aws --utilization 0.6 --years 5
-python3 $SKILL/scripts/size.py gpus                                                   # catalog keys
+python3 $SKILL/scripts/size.py gpus --format md                                     # catalog keys (H100-80GB, H200-141GB, B200-180GB, L40S-48GB, MI300X-192GB, …)
 ```
+
+Every run prints the binding constraint (memory / decode / prefill / production_ha), a sensitivity block
+(decode MBU 0.35–0.65 — quote the range, not a point), `recommended_vllm_args`, and with `--explain` the
+equation trace. Throughput factors are **UNVERIFIED planning defaults**; say so and plan a load test.
+Levers to try when the answer is too big, in order: `--kv-precision fp8` → `--weight-precision fp8|int4`
+(Red Hat-quantised variant) → higher-memory GPU → more replicas → llm-d P/D disaggregation.
 
 Derive `--concurrent` from measured peak in-flight requests when you have it; otherwise let the
 calculator derive it from `--total-users` + `--use-case` (Little's law with the profile's active

@@ -1,0 +1,7 @@
+# size.py — round 2 (small)
+1. `--tp auto`: evaluate every TP in {1,2,4,8} (≤ gpus-per-node) that fits one request, compute replicas/GPUs for each, and select the TP with the FEWEST total GPUs (tie → smaller TP). Keep `tp_attempts` but add replicas/gpus/users_per_replica_slo per attempt so the report can show the trade-off. (Today auto = smallest fitting TP, which picked H200 TP1 → 11 GPUs when TP2 likely needs fewer.)
+2. finetune: when activation memory alone (after checkpointing/micro-batch 1) exceeds the per-GPU budget, return `infeasible_reason` ("activation X GB > budget Y GB at micro-batch 1 / seq N — reduce seq-len, enable checkpointing, or use a larger-memory GPU") instead of absurd GPU counts (70B QLoRA without checkpointing printed minimum_gpus 6529 / recommended 8192).
+3. Decode step floor: add `--min-step-ms` (default 5, labelled `A: UNVERIFIED scheduler/kernel-launch floor`) so MoE models at tiny batches don't report 900 tok/s single-stream; apply in step_s = max(roofline, min_step). Mention in the trace when the floor binds.
+4. In `recommended_vllm_args`, when the chosen GPU supports FP8 KV (Ada/Hopper/Blackwell/MI300+) and kv precision is fp16, add a `kv_fp8_hint` field: the users/replica and GPUs you would get with `--kv-precision fp8` (compute it), so the skill can offer it as a lever.
+5. `fit`: also print `recommended_vllm_args` and `what_saturates_first_reason` (one sentence).
+Keep tests green (add one per item) and reply with the test line + the H200 TP-auto result for scenario 1.
