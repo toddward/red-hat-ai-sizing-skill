@@ -1,0 +1,43 @@
+{
+  "command": "host",
+  "cpu_physical_cores": {
+    "basis": "references/node-and-network.md \u00a71: floor 6 and target 12-16 physical cores/GPU",
+    "cluster_floor": 12,
+    "cluster_target_high": 32,
+    "cluster_target_low": 24,
+    "per_node_floor": 12,
+    "per_node_target_high": 32,
+    "per_node_target_low": 24
+  },
+  "gpu": "H100-80GB",
+  "gpu_catalog_source": "references/gpu-catalog.json",
+  "gpus": 2,
+  "gpus_per_node": 2,
+  "host_ram_gb": {
+    "basis": "references/node-and-network.md \u00a71: host RAM >=2x total GPU memory",
+    "cluster_minimum": 320.0,
+    "per_node_minimum": 320.0
+  },
+  "largest_model_gb": 56.0,
+  "local_nvme_tb": {
+    "basis": "references/node-and-network.md \u00a71: >=2x largest model artifact; 4-8 TB usable on an 8-GPU node",
+    "cluster_minimum": 1.0,
+    "cluster_target": 2.0,
+    "per_node_minimum": 1.0,
+    "per_node_target": 2.0
+  },
+  "multi_node": false,
+  "network": {
+    "basis": "references/node-and-network.md \u00a73: single-node replicas need at least two 100 GbE front-end/storage links",
+    "gbps_per_nic": 100,
+    "nics_cluster": 2,
+    "nics_per_node": 2,
+    "rdma_required": false
+  },
+  "node_it_power_w": {
+    "basis": "references/cost-defaults.json on_prem.node_power_w.dgx-h100-h200-8gpu",
+    "cluster": 2550.0,
+    "per_node": 2550.0
+  },
+  "nodes": 1
+}

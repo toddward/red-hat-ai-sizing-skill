@@ -1,0 +1,43 @@
+{
+  "command": "host",
+  "cpu_physical_cores": {
+    "basis": "references/node-and-network.md \u00a71: floor 6 and target 12-16 physical cores/GPU",
+    "cluster_floor": 6,
+    "cluster_target_high": 16,
+    "cluster_target_low": 12,
+    "per_node_floor": 6,
+    "per_node_target_high": 16,
+    "per_node_target_low": 12
+  },
+  "gpu": "RTX-PRO-6000-96GB",
+  "gpu_catalog_source": "references/gpu-catalog.json",
+  "gpus": 1,
+  "gpus_per_node": 1,
+  "host_ram_gb": {
+    "basis": "references/node-and-network.md \u00a71: host RAM >=2x total GPU memory",
+    "cluster_minimum": 192.0,
+    "per_node_minimum": 192.0
+  },
+  "largest_model_gb": 56.0,
+  "local_nvme_tb": {
+    "basis": "references/node-and-network.md \u00a71: >=2x largest model artifact; 4-8 TB usable on an 8-GPU node",
+    "cluster_minimum": 1.0,
+    "cluster_target": 2.0,
+    "per_node_minimum": 1.0,
+    "per_node_target": 2.0
+  },
+  "multi_node": false,
+  "network": {
+    "basis": "references/node-and-network.md \u00a73: single-node replicas need at least two 100 GbE front-end/storage links",
+    "gbps_per_nic": 100,
+    "nics_cluster": 2,
+    "nics_per_node": 2,
+    "rdma_required": false
+  },
+  "node_it_power_w": {
+    "basis": "A: GPU TDP x GPUs x 1.30 host+fans overhead (references/node-and-network.md \u00a71)",
+    "cluster": 780.0,
+    "per_node": 780.0
+  },
+  "nodes": 1
+}
