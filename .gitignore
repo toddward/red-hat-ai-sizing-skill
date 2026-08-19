@@ -1,0 +1,5 @@
+# eval run artifacts (large, regenerable)
+evals/workspace/
+__pycache__/
+*.pyc
+.DS_Store
