@@ -83,23 +83,25 @@ TTFT_load(b) = TTFT_one*(1 + rho_p(b)/(2*(1-rho_p(b))))
 ```
 Iterate the last three equations for each batch and select the largest memory-fit `b` with `rho_p<=target_util`, modeled TTFT within SLO, and per-user decode rate within SLO. Chunked prefill consumes the same GPU time as decode, hence the `1/(1-rho_p)` coupling. Max context sizes memory; average active context sizes decode KV traffic. If batch 1 misses decode tps, report it and exclude that unattainable constraint from fleet capacity. The decode step has a 5 ms `A: UNVERIFIED` scheduler/kernel floor; MBU/MFU are also **UNVERIFIED**, with MBU 0.35/0.65 fleet sensitivity. Queue/network/API time remains omitted. Sources: [vLLM architecture](https://vllm.ai/blog/2025-09-05-anatomy-of-vllm), [inference roofline discussion](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2025/EECS-2025-192.pdf).
 
-## Population, replicas, and nodes
+## Interactive and batch fleets
 
-Population defaults are copied from `references/use-case-profiles.md` and marked `A:`. There is no implicit one-user workload: callers must provide `--concurrent`, `--total-users`, or a supported batch profile with `--items` and `--deadline-hours`. Explicit concurrency wins if inputs overlap and emits a note.
+Interactive population defaults come from `references/use-case-profiles.md` and are marked `A:`. There is no implicit workload: provide `--concurrent`, `--total-users`, or batch `--items` plus `--deadline-hours`. Explicit concurrency wins overlapping inputs and emits a note.
 
 ```text
-lambda = total_users*active_fraction*requests_or_tasks_per_hour*calls_per_task*fanout/3600
-C_default = ceil(lambda*model_call_residence_seconds*1.30)
-C_batch = max(1, ceil(items/(deadline_hours*3600)*residence_seconds))
-C_plan = ceil(C_default_or_explicit * (1 + headroom))
-R_x = ceil(C_plan/users_x)                         # memory, decode SLO, prefill SLO
-replicas = max(R_memory, R_decode, R_prefill, availability_floor)
-GPUs = replicas * TP * PP
-nodes = ceil(GPUs/gpus_per_node)
+lambda=users*active_fraction*requests_per_hour*calls_per_task*fanout/3600; C=ceil(lambda*residence*1.30)
+C_plan=ceil(C_or_explicit*(1+headroom)); R_x=ceil(C_plan/users_x); replicas=max(R_memory,R_decode,R_prefill,HA_floor)
+GPUs=replicas*TP*PP; nodes=ceil(GPUs/gpus_per_node)
 ```
-Batch residence defaults are 45 seconds for summarization and 2 seconds for classification; override them from observed service time. The 1.30 use-case burst reserve and 0.20 calculator headroom are separately visible. Replace both with observed peak telemetry to avoid double-counting. Source for Little's Law: [Little 1961](https://pubsonline.informs.org/doi/pdf/10.1287/opre.9.3.383).
+Offline batch does not use Little's-law concurrency, the 1.30 population burst, or latency/SLO users per replica. Its default context is `ceil((ISL+OSL)/512)*512`; `--context` and `--batch` override the served context and memory-maximum batch respectively.
 
-`--ha-mode none` uses a one-replica floor; `replica` uses `--replicas-min` (default two); `node` computes normal demand with a one-replica floor and deploys `floor(gpus_per_node/(TP*PP))` additional replicas. Node mode reports the normal fleet and the replicas/GPUs that remain after one node fails.
+```text
+q_items=items/(deadline_h*3600); Q_pre_required=q_items*ISL; Q_dec_required=q_items*OSL
+b=min(memory_max_batch,--batch); Q_dec_replica=b/decode_step(b); Q_pre_replica=prefill_tok_s
+service_s/item=ISL/Q_pre_replica + OSL/Q_dec_replica; q_replica=target_util/service_s/item
+q_plan=q_items*(1+headroom); replicas=ceil(q_plan/q_replica); GPUs=replicas*TP*PP
+hours_to_finish=items/(replicas*q_replica*3600)
+```
+Batch headroom defaults to 0.20 and is labeled; batch HA defaults to `none`. Interactive HA defaults to `replica`; `node` adds `floor(gpus_per_node/(TP*PP))` replicas and reports one-node-down capacity. Source for interactive Little's Law: [Little 1961](https://pubsonline.informs.org/doi/pdf/10.1287/opre.9.3.383).
 
 ## Default constants
 
@@ -116,9 +118,9 @@ Batch residence defaults are 45 seconds for summarization and 2 seconds for clas
 | PCIe-only TP efficiency 1/2/4/8 | 1.00/0.80/0.65/0.50 | A: UNVERIFIED planning values when the NVIDIA GPU catalog row has no NVLink. |
 | MoE routing overhead | 0.00 | No portable sourced value; explicit override. |
 | Framework overhead | 0 GB/rank | Must be profiled; memory-utilization reserve remains. |
-| Replica headroom | 0.20 | Implementation requirement; visible replacement for gpu-calc's fixed 1.20. |
-| Minimum production replicas | 2 | `--ha-mode replica` default; `none` and normal demand in `node` use a floor of one. |
-| Population burst reserve | 1.30 | A: `references/use-case-profiles.md`. |
+| Replica/throughput headroom | 0.20 | Applied to interactive concurrency or batch items/s and labeled in output. |
+| Minimum production replicas | 2 | Interactive `--ha-mode replica` default; batch defaults to `none`. |
+| Population burst reserve | 1.30 | A: interactive total-user derivation only; never batch. |
 | Fine-tune Adam state | 16 B/trainable parameter | BF16 weight + BF16 grad + FP32 master + two FP32 Adam moments. |
 | QLoRA base | 4.127 bits/base parameter | [QLoRA paper](https://arxiv.org/html/2305.14314v1). |
 

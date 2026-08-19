@@ -1,0 +1,9 @@
+# size.py round 4 — batch/offline sizing is wrong (22 H100s for 50k docs/6h on an 8B model)
+Symptom: `inference --model ibm-granite/granite-4.1-8b --gpu H100-80GB --use-case summarization --items 50000 --deadline-hours 6` → 163 planned concurrent (items/s × 45 s residence × 1.30 burst × 1.20 headroom), context 64000 → KV 10.5 GB/request → 12 users/replica → 11 replicas → 22 GPUs.
+Fix — batch/offline workloads (summarization, classification, embeddings ingestion, any `--items/--deadline-hours` input) are THROUGHPUT-bound, not latency/concurrency-bound:
+1. Required throughput: prefill_tok_s_required = items × ISL / (deadline_h×3600); decode_tok_s_required = items × OSL / (deadline_h×3600).
+2. Per-replica capacity at the memory-max batch (or a `--batch` cap): decode tok/s at batch b from the roofline; prefill tok/s from the prefill model; both share the GPU (time fractions must sum ≤ target_util 0.70). Compute the max items/s per replica = min over the two budgets, then replicas = ceil(required_items_s / per_replica_items_s); GPUs = replicas × TP. No 1.30 burst reserve and no SLO users-per-replica for batch; keep the 0.20 headroom (label it) and `--ha-mode` default none for batch.
+3. Served context default for batch = ISL+OSL of the profile (summarization 8000+500 → 8704 rounded to 8192/16384 tiers), not 64000; allow override.
+4. Output: `batch_mode: true`, required vs achievable items/s and tok/s, hours_to_finish at the chosen GPU count, and the binding resource (prefill vs decode vs memory).
+5. Add a test: 50k docs × (8000 in / 500 out) in 6 h on H100 with an 8B model should land at a single-digit GPU count; state the expected value you derive in the test.
+Keep everything else stable; update sizing-formulas.md "batch" section. Reply with the test line and the new result for the symptom command.

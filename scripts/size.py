@@ -546,8 +546,26 @@ def _workload(args: argparse.Namespace) -> Dict[str, Any]:
     output_tokens = getattr(args, "output_tokens", None)
     input_tokens = int(input_tokens if input_tokens is not None else profile.get("input_tokens", 1000))
     output_tokens = int(output_tokens if output_tokens is not None else profile.get("output_tokens", 250))
+    concurrent_arg = getattr(args, "concurrent", None)
+    total_users = getattr(args, "total_users", None)
+    items = getattr(args, "items", None)
+    deadline_hours = getattr(args, "deadline_hours", None)
+    residence_override = getattr(args, "residence_s", None)
+    batch_requested = (concurrent_arg is None and total_users is None and
+                       (items is not None or deadline_hours is not None or
+                        residence_override is not None))
     context = getattr(args, "context", None)
-    context = int(context if context is not None else profile.get("context", input_tokens + output_tokens))
+    context_default_basis = "use-case or manual served-context default"
+    if context is None and batch_requested:
+        # Offline jobs need one item to fit, not the profile's interactive
+        # long-context envelope.  Round to a deterministic 512-token engine tier.
+        context = int(math.ceil((input_tokens + output_tokens) / 512.0) * 512)
+        context_default_basis = "batch ISL+OSL rounded up to a 512-token tier"
+    else:
+        context = int(context if context is not None else
+                      profile.get("context", input_tokens + output_tokens))
+        if getattr(args, "context", None) is not None:
+            context_default_basis = "explicit --context"
     if context < input_tokens + output_tokens:
         raise CalculatorError("--context must be at least --input-tokens + --output-tokens")
     prefix_hit = getattr(args, "prefix_hit", None)
@@ -562,13 +580,9 @@ def _workload(args: argparse.Namespace) -> Dict[str, Any]:
     if tpot is not None:
         tpot_tps = 1000.0 / float(tpot)
         user_tps = max(user_tps or 0.0, tpot_tps)
-    concurrent_arg = getattr(args, "concurrent", None)
-    total_users = getattr(args, "total_users", None)
-    items = getattr(args, "items", None)
-    deadline_hours = getattr(args, "deadline_hours", None)
-    residence_override = getattr(args, "residence_s", None)
     note = None
     raw_concurrent = None
+    batch_mode = False
     if concurrent_arg is not None:
         concurrent = int(concurrent_arg)
         ignored = []
@@ -603,15 +617,18 @@ def _workload(args: argparse.Namespace) -> Dict[str, Any]:
             raise CalculatorError("batch sizing needs positive --residence-s or a profile residence default")
         raw_concurrent = float(items) / (float(deadline_hours) * 3600.0) * residence
         concurrent = max(1, int(math.ceil(raw_concurrent)))
-        note = ("A: batch concurrency = items/(deadline_hours*3600)*residence_s = "
-                "%.6g; ceil => %d (residence %.6g s)" %
-                (raw_concurrent, concurrent, residence))
+        batch_mode = True
+        note = ("informational only: items/(deadline_hours*3600)*residence_s = "
+                "%.6g in-flight; fleet sizing uses throughput with no population burst reserve" %
+                raw_concurrent)
     else:
         raise CalculatorError(
             "provide --concurrent N, --total-users N with --use-case, or "
             "--items N --deadline-hours H for a batch use case")
     if concurrent <= 0:
         raise CalculatorError("concurrency must be positive")
+    if getattr(args, "batch", None) is not None and not batch_mode:
+        raise CalculatorError("--batch requires --items and --deadline-hours")
     avg_context_arg = getattr(args, "avg_context", None)
     avg_context = float(avg_context_arg if avg_context_arg is not None
                         else input_tokens + output_tokens / 2.0)
@@ -625,6 +642,7 @@ def _workload(args: argparse.Namespace) -> Dict[str, Any]:
         "tok_s_per_user": user_tps, "concurrent": concurrent,
         "raw_concurrent": raw_concurrent, "concurrency_note": note,
         "items": items, "deadline_hours": deadline_hours,
+        "batch_mode": batch_mode, "context_default_basis": context_default_basis,
         "residence_s": (float(residence_override) if residence_override is not None
                         else profile.get("residence_s")),
     }
@@ -642,6 +660,8 @@ def _validate_factors(args: argparse.Namespace) -> None:
         raise CalculatorError("--moe-routing-overhead cannot be negative")
     if getattr(args, "min_step_ms", 0) < 0:
         raise CalculatorError("--min-step-ms cannot be negative")
+    if getattr(args, "batch", None) is not None and args.batch <= 0:
+        raise CalculatorError("--batch must be positive")
 
 
 def _inference_point(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, Any],
@@ -724,6 +744,48 @@ def _inference_point(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, 
     prefill_tok_s = aggregate_compute / flops_per_prefill_token if flops_per_prefill_token > 0 else 0.0
     effective_input = workload["input_tokens"] * (1.0 - workload["prefix_hit"])
     ttft_one = effective_input / prefill_tok_s if prefill_tok_s > 0 else math.inf
+
+    batch_size = None
+    batch_size_basis = None
+    batch_decode_tok_s = None
+    batch_items_s = None
+    batch_prefill_items_s_budget = None
+    batch_decode_items_s_budget = None
+    batch_prefill_service_s = None
+    batch_decode_service_s = None
+    batch_prefill_fraction = None
+    batch_decode_fraction = None
+    batch_binding = None
+    if workload.get("batch_mode"):
+        batch_cap = getattr(args, "batch", None)
+        batch_size = min(users_memory, batch_cap) if batch_cap is not None else users_memory
+        batch_size_basis = ("min(memory maximum, explicit --batch)" if batch_cap is not None
+                            else "memory-maximum batch")
+        if batch_size > 0:
+            batch_roofline = decode_roofline_at(batch_size)
+            batch_decode_tok_s = (batch_size / batch_roofline["step_s"]
+                                  if batch_roofline["step_s"] > 0 else 0.0)
+            batch_prefill_service_s = (workload["input_tokens"] / prefill_tok_s
+                                       if prefill_tok_s > 0 else math.inf) \
+                                      if workload["input_tokens"] else 0.0
+            batch_decode_service_s = (workload["output_tokens"] / batch_decode_tok_s
+                                      if batch_decode_tok_s > 0 else math.inf) \
+                                     if workload["output_tokens"] else 0.0
+            total_service_s = batch_prefill_service_s + batch_decode_service_s
+            batch_items_s = (target_util / total_service_s
+                             if total_service_s > 0 and math.isfinite(total_service_s) else 0.0)
+            batch_prefill_items_s_budget = (target_util * prefill_tok_s / workload["input_tokens"]
+                                            if workload["input_tokens"] else None)
+            batch_decode_items_s_budget = (target_util * batch_decode_tok_s / workload["output_tokens"]
+                                           if workload["output_tokens"] else None)
+            batch_prefill_fraction = (batch_items_s * batch_prefill_service_s
+                                      if math.isfinite(batch_prefill_service_s) else None)
+            batch_decode_fraction = (batch_items_s * batch_decode_service_s
+                                     if math.isfinite(batch_decode_service_s) else None)
+            batch_binding = ("prefill" if batch_prefill_service_s >= batch_decode_service_s
+                             else "decode")
+        else:
+            batch_binding = "memory"
 
     def operating_at(batch: int) -> Dict[str, Any]:
         """Coupled chunked-prefill/decode steady state for one active batch."""
@@ -828,6 +890,20 @@ def _inference_point(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, 
         "decode_bytes_per_step": operating["bytes_step"],
         "decode_flops_per_step": operating["flops_step"],
         "prefill_tok_s_per_replica": prefill_tok_s,
+        "batch_mode": bool(workload.get("batch_mode")),
+        "batch_size": batch_size,
+        "batch_size_basis": batch_size_basis,
+        "batch_memory_max": users_memory if workload.get("batch_mode") else None,
+        "batch_decode_tok_s_per_replica": batch_decode_tok_s,
+        "batch_prefill_tok_s_per_replica": prefill_tok_s if workload.get("batch_mode") else None,
+        "batch_items_per_s_per_replica": batch_items_s,
+        "batch_prefill_items_per_s_budget": batch_prefill_items_s_budget,
+        "batch_decode_items_per_s_budget": batch_decode_items_s_budget,
+        "batch_prefill_service_s_per_item": batch_prefill_service_s,
+        "batch_decode_service_s_per_item": batch_decode_service_s,
+        "batch_prefill_utilization_at_capacity": batch_prefill_fraction,
+        "batch_decode_utilization_at_capacity": batch_decode_fraction,
+        "batch_binding_resource": batch_binding,
         "modeled_ttft_s_one_request": ttft_one,
         "modeled_ttft_s_at_batch": operating["modeled_ttft_s"],
         "prefill_busy_fraction_at_batch": operating["prefill_busy_fraction"],
@@ -907,6 +983,86 @@ def _inference_fleet(candidate: Dict[str, Any], plan_concurrent: int,
     }
 
 
+def _batch_fleet(candidate: Dict[str, Any], workload: Dict[str, Any],
+                 headroom: float, replicas_min: int, gpus_per_node: int,
+                 ha_mode: str) -> Dict[str, Any]:
+    deadline_s = float(workload["deadline_hours"]) * 3600.0
+    required_items_s = float(workload["items"]) / deadline_s
+    planned_items_s = required_items_s * (1.0 + headroom)
+    per_replica_items_s = candidate.get("batch_items_per_s_per_replica") or 0.0
+    if not candidate["memory_fits_one_request"] or per_replica_items_s <= 0:
+        return {
+            "replicas_memory": None, "replicas_decode": None,
+            "replicas_prefill": None, "replicas_throughput": None,
+            "replicas": None, "gpus": None, "nodes": None,
+            "binding": "memory" if not candidate["memory_fits_one_request"] else
+                       candidate.get("batch_binding_resource") or "infeasible",
+            "final_batch": 0, "normal_replicas": None, "normal_gpus": None,
+            "normal_nodes": None, "failure_capacity": None,
+            "required_items_per_s": required_items_s,
+            "planned_items_per_s": planned_items_s,
+            "required_prefill_tok_s": required_items_s * workload["input_tokens"],
+            "required_decode_tok_s": required_items_s * workload["output_tokens"],
+            "planned_prefill_tok_s": planned_items_s * workload["input_tokens"],
+            "planned_decode_tok_s": planned_items_s * workload["output_tokens"],
+            "achievable_items_per_s": 0.0, "achievable_prefill_tok_s": 0.0,
+            "achievable_decode_tok_s": 0.0, "hours_to_finish": None,
+            "infeasible": ["memory: one batch item does not fit" if not candidate["memory_fits_one_request"]
+                           else "throughput: replica capacity unavailable"],
+        }
+
+    replicas_throughput = max(1, int(math.ceil(planned_items_s / per_replica_items_s)))
+    availability_floor = int(replicas_min) if ha_mode == "replica" else 1
+    normal_replicas = max(replicas_throughput, availability_floor)
+    normal_gpus = normal_replicas * candidate["gpus_per_replica"]
+    normal_nodes = int(math.ceil(float(normal_gpus) / gpus_per_node))
+    replicas = normal_replicas
+    failure_capacity = None
+    if ha_mode == "node":
+        spare_replicas = max(1, gpus_per_node // candidate["gpus_per_replica"])
+        replicas += spare_replicas
+        failure_capacity = {
+            "replicas_with_one_node_down": normal_replicas,
+            "gpus_with_one_node_down": normal_gpus,
+            "nodes_with_one_node_down": normal_nodes,
+            "planned_items_per_s_supported": (
+                normal_replicas * per_replica_items_s >= planned_items_s),
+        }
+    gpus_total = replicas * candidate["gpus_per_replica"]
+    achievable_items_s = replicas * per_replica_items_s
+    return {
+        "replicas_memory": None, "replicas_decode": None,
+        "replicas_prefill": None, "replicas_throughput": replicas_throughput,
+        "replicas": replicas, "gpus": gpus_total,
+        "nodes": int(math.ceil(float(gpus_total) / gpus_per_node)),
+        "binding": candidate.get("batch_binding_resource") or "throughput",
+        "final_batch": candidate["batch_size"],
+        "normal_replicas": normal_replicas, "normal_gpus": normal_gpus,
+        "normal_nodes": normal_nodes, "failure_capacity": failure_capacity,
+        "required_items_per_s": required_items_s,
+        "planned_items_per_s": planned_items_s,
+        "required_prefill_tok_s": required_items_s * workload["input_tokens"],
+        "required_decode_tok_s": required_items_s * workload["output_tokens"],
+        "planned_prefill_tok_s": planned_items_s * workload["input_tokens"],
+        "planned_decode_tok_s": planned_items_s * workload["output_tokens"],
+        "achievable_items_per_s": achievable_items_s,
+        "achievable_prefill_tok_s": achievable_items_s * workload["input_tokens"],
+        "achievable_decode_tok_s": achievable_items_s * workload["output_tokens"],
+        "hours_to_finish": float(workload["items"]) / achievable_items_s / 3600.0,
+        "infeasible": [],
+    }
+
+
+def _fleet_for_workload(candidate: Dict[str, Any], workload: Dict[str, Any],
+                        plan_concurrent: int, args: argparse.Namespace,
+                        gpus_per_node: int) -> Dict[str, Any]:
+    if workload.get("batch_mode"):
+        return _batch_fleet(candidate, workload, args.headroom, args.replicas_min,
+                            gpus_per_node, args.ha_mode)
+    return _inference_fleet(candidate, plan_concurrent, args.replicas_min,
+                            gpus_per_node, args.ha_mode)
+
+
 def choose_tp(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, Any],
               weight_precision: str, kv_precision: str, pp: int,
               gpus_per_node: int, plan_concurrent: int,
@@ -920,13 +1076,15 @@ def choose_tp(model: ModelSpec, gpu: Dict[str, Any], workload: Dict[str, Any],
         raise CalculatorError("no TP candidate fits the --gpus-per-node domain")
     for tp in options:
         point = _inference_point(model, gpu, workload, weight_precision, kv_precision, tp, pp, args)
-        fleet = _inference_fleet(
-            point, plan_concurrent, args.replicas_min, gpus_per_node, args.ha_mode)
+        fleet = _fleet_for_workload(point, workload, plan_concurrent, args, gpus_per_node)
         attempts.append({
             "tp": tp, "fits_one_request": point["memory_fits_one_request"],
             "users_per_replica_memory": point["users_per_replica_memory"],
             "users_per_replica_slo": point["users_per_replica_slo"],
             "replicas": fleet["replicas"], "gpus": fleet["gpus"],
+            "batch_size": point["batch_size"],
+            "batch_items_per_s_per_replica": point["batch_items_per_s_per_replica"],
+            "batch_hours_to_finish": fleet.get("hours_to_finish"),
             "tp_over_pcie": point["tp_over_pcie"],
             "tp_efficiency": point["tp_efficiency"],
             "weights_gb_per_rank": point["weights_gb_per_rank"],
@@ -971,8 +1129,10 @@ def _precision_compatibility_warnings(gpu: Dict[str, Any], precision: str) -> Li
 
 def _recommended_vllm_args(workload: Dict[str, Any], tp: int, gpu_mem_util: float,
                            kv_precision: str, users_per_replica_slo: int,
-                           gpu: Optional[Dict[str, Any]] = None) -> str:
-    max_num_seqs = max(1, int(math.ceil(users_per_replica_slo * 1.2)))
+                           gpu: Optional[Dict[str, Any]] = None,
+                           add_sequence_headroom: bool = True) -> str:
+    sequence_factor = 1.2 if add_sequence_headroom else 1.0
+    max_num_seqs = max(1, int(math.ceil(users_per_replica_slo * sequence_factor)))
     values = [
         "--max-model-len %d" % workload["context"],
         "--tensor-parallel-size %d" % tp,
@@ -988,17 +1148,19 @@ def _recommended_vllm_args(workload: Dict[str, Any], tp: int, gpu_mem_util: floa
 def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[str, Any],
                         gpu_catalog_source: str) -> Dict[str, Any]:
     workload = _workload(args)
+    args.ha_mode = args.ha_mode or ("none" if workload.get("batch_mode") else "replica")
     if model.max_context and workload["context"] > model.max_context:
         raise CalculatorError("served context %d exceeds model profile maximum %d" %
                               (workload["context"], model.max_context))
     weight_precision = args.weight_precision or model.native_precision
     kv_precision = args.kv_precision
     gpus_per_node = args.gpus_per_node or _integer(gpu.get("gpus_per_node_default"), 8)
-    plan_concurrent = int(math.ceil(workload["concurrent"] * (1.0 + args.headroom)))
+    plan_concurrent = (workload["concurrent"] if workload.get("batch_mode") else
+                       int(math.ceil(workload["concurrent"] * (1.0 + args.headroom))))
     tp, point, attempts = choose_tp(model, gpu, workload, weight_precision, kv_precision,
                                     args.pp, gpus_per_node, plan_concurrent, args)
-    primary_fleet = _inference_fleet(
-        point, plan_concurrent, args.replicas_min, gpus_per_node, args.ha_mode)
+    primary_fleet = _fleet_for_workload(
+        point, workload, plan_concurrent, args, gpus_per_node)
     cap_memory = point["users_per_replica_memory"]
     cap_decode = point["users_per_replica_decode_slo"]
     cap_prefill = point["users_per_replica_prefill_slo"]
@@ -1006,28 +1168,34 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
     for mbu in (0.35, 0.65):
         alternate = _inference_point(model, gpu, workload, weight_precision, kv_precision,
                                      tp, args.pp, args, decode_mbu_override=mbu)
-        alternate_fleet = _inference_fleet(
-            alternate, plan_concurrent, args.replicas_min, gpus_per_node, args.ha_mode)
+        alternate_fleet = _fleet_for_workload(
+            alternate, workload, plan_concurrent, args, gpus_per_node)
         sensitivity["decode_mbu_%.2f" % mbu] = {
             "decode_mbu": mbu,
             "users_per_replica": alternate["users_per_replica_slo"],
+            "batch_items_per_s_per_replica": alternate["batch_items_per_s_per_replica"],
             "replicas": alternate_fleet["replicas"],
             "gpus": alternate_fleet["gpus"],
             "single_stream_tok_s_per_user": alternate["single_stream_tok_s_per_user"],
             "slo_unattainable_reason": alternate["slo_unattainable_reason"],
         }
+    max_sequences = (point["batch_size"] if workload.get("batch_mode") else
+                     point["users_per_replica_slo"])
     vllm_args = _recommended_vllm_args(
-        workload, tp, args.gpu_mem_util, kv_precision, point["users_per_replica_slo"], gpu)
+        workload, tp, args.gpu_mem_util, kv_precision, max_sequences, gpu,
+        add_sequence_headroom=not workload.get("batch_mode"))
     kv_fp8_hint = None
     if kv_precision == "fp16" and _supports_fp8_kv(gpu):
         hint_tp, hint_point, _ = choose_tp(
             model, gpu, workload, weight_precision, "fp8", args.pp,
             gpus_per_node, plan_concurrent, args)
-        hint_fleet = _inference_fleet(
-            hint_point, plan_concurrent, args.replicas_min, gpus_per_node, args.ha_mode)
+        hint_fleet = _fleet_for_workload(
+            hint_point, workload, plan_concurrent, args, gpus_per_node)
         kv_fp8_hint = {
             "kv_precision": "fp8", "tp": hint_tp,
             "users_per_replica": hint_point["users_per_replica_slo"],
+            "batch_items_per_s_per_replica": hint_point["batch_items_per_s_per_replica"],
+            "hours_to_finish": hint_fleet.get("hours_to_finish"),
             "replicas": hint_fleet["replicas"], "gpus": hint_fleet["gpus"],
             "nodes": hint_fleet["nodes"],
             "vllm_arg": ("--kv-cache-dtype fp8_inc" if "GAUDI" in gpu["key"].upper()
@@ -1038,11 +1206,18 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
         "command": "inference", "model": model.name, "model_source": model.source,
         "gpu": gpu["key"], "gpu_catalog_source": gpu_catalog_source,
         "gpu_memory_gb": _number(gpu["memory_gb"]), "gpus_per_node": gpus_per_node,
-        "workload": workload, "concurrent_before_headroom": workload["concurrent"],
-        "headroom": args.headroom, "planned_concurrent": plan_concurrent,
+        "workload": workload,
+        "batch_mode": bool(workload.get("batch_mode")),
+        "concurrent_before_headroom": (None if workload.get("batch_mode") else
+                                       workload["concurrent"]),
+        "headroom": args.headroom,
+        "headroom_basis": ("batch throughput reserve; no 1.30 population burst" if
+                           workload.get("batch_mode") else "interactive concurrency reserve"),
+        "planned_concurrent": None if workload.get("batch_mode") else plan_concurrent,
         "replicas_memory": primary_fleet["replicas_memory"],
         "replicas_decode_slo": primary_fleet["replicas_decode"],
         "replicas_prefill_slo": primary_fleet["replicas_prefill"],
+        "replicas_throughput": primary_fleet.get("replicas_throughput"),
         "replicas_min": args.replicas_min,
         "ha_mode": args.ha_mode,
         "replica_floor_effective": args.replicas_min if args.ha_mode == "replica" else 1,
@@ -1053,10 +1228,21 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
         "replicas": primary_fleet["replicas"], "gpus": primary_fleet["gpus"],
         "nodes": primary_fleet["nodes"], "binding_constraint": primary_fleet["binding"],
         "concurrent_per_replica_final": primary_fleet["final_batch"],
+        "required_items_per_s": primary_fleet.get("required_items_per_s"),
+        "planned_items_per_s": primary_fleet.get("planned_items_per_s"),
+        "required_prefill_tok_s": primary_fleet.get("required_prefill_tok_s"),
+        "required_decode_tok_s": primary_fleet.get("required_decode_tok_s"),
+        "planned_prefill_tok_s": primary_fleet.get("planned_prefill_tok_s"),
+        "planned_decode_tok_s": primary_fleet.get("planned_decode_tok_s"),
+        "achievable_items_per_s": primary_fleet.get("achievable_items_per_s"),
+        "achievable_prefill_tok_s": primary_fleet.get("achievable_prefill_tok_s"),
+        "achievable_decode_tok_s": primary_fleet.get("achievable_decode_tok_s"),
+        "hours_to_finish": primary_fleet.get("hours_to_finish"),
         "status": ("infeasible" if primary_fleet["infeasible"] else
+                   "analytic batch throughput planning estimate" if workload.get("batch_mode") else
                    "analytic planning estimate; decode SLO unattainable and excluded"
                    if slo_mark else "analytic planning estimate"),
-        "slo_target_attainable": not bool(slo_mark),
+        "slo_target_attainable": (None if workload.get("batch_mode") else not bool(slo_mark)),
         "infeasible_reasons": primary_fleet["infeasible"], "tp_attempts": attempts,
         "sensitivity": sensitivity,
         "recommended_vllm_args": vllm_args,
@@ -1064,7 +1250,28 @@ def calculate_inference(args: argparse.Namespace, model: ModelSpec, gpu: Dict[st
         "compatibility_warnings": _precision_compatibility_warnings(gpu, weight_precision),
         "assumption_status": "UNVERIFIED throughput factors; benchmark before purchase",
     })
-    if args.explain:
+    if args.explain and workload.get("batch_mode"):
+        point["explain"] = [
+            "served batch context = %d tokens (%s)" %
+            (workload["context"], workload["context_default_basis"]),
+            "required items/s = %d/(%.6g*3600) = %.6g" %
+            (workload["items"], workload["deadline_hours"],
+             primary_fleet["required_items_per_s"]),
+            "required prefill/decode = %.6g/%.6g tok/s before %.3f throughput headroom" %
+            (primary_fleet["required_prefill_tok_s"],
+             primary_fleet["required_decode_tok_s"], args.headroom),
+            "batch %d uses %.6g prefill tok/s and %.6g decode tok/s raw replica capacity" %
+            (point["batch_size"], point["batch_prefill_tok_s_per_replica"],
+             point["batch_decode_tok_s_per_replica"]),
+            "shared capacity = target_util %.3f/(prefill service %.6g + decode service %.6g) = %.6g items/s/replica" %
+            (args.target_util, point["batch_prefill_service_s_per_item"],
+             point["batch_decode_service_s_per_item"],
+             point["batch_items_per_s_per_replica"]),
+            "replicas = ceil(planned %.6g items/s / %.6g items/s/replica), then apply HA mode %s = %d" %
+            (primary_fleet["planned_items_per_s"], point["batch_items_per_s_per_replica"],
+             args.ha_mode, primary_fleet["replicas"]),
+        ]
+    elif args.explain:
         point["explain"] = [
             "weights = %.6gB params * %.6g bytes = %.6g GB" %
             (model.params_total_b, precision_bytes(weight_precision), point["weights_gb"]),
@@ -1700,21 +1907,41 @@ def _flatten(data: Any, prefix: str = "") -> Iterable[Tuple[str, Any]]:
 
 def _render_inference_md(result: Dict[str, Any]) -> str:
     rows = result.get("comparisons") if result.get("command") == "inference-comparison" else [result]
-    lines = [
-        "| GPU | TP | Weights GB | KV/request GB | Users/replica memory | Users/replica SLO | Binding | Replicas | GPUs | Nodes | tok/s/user | TTFT s |",
-        "|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|",
-    ]
-    for row in rows:
-        values = [
-            row.get("gpu"), row.get("tp"), row.get("weights_gb"),
-            row.get("kv_gb_per_request_physical_replica"),
-            row.get("users_per_replica_memory"), row.get("users_per_replica_slo"),
-            row.get("binding_constraint"), row.get("replicas"), row.get("gpus"),
-            row.get("nodes"), row.get("decode_tok_s_per_user_at_batch"),
-            row.get("modeled_ttft_s_at_batch"),
+    if rows and all(row.get("batch_mode") for row in rows):
+        lines = [
+            "| GPU | TP | Batch | Required/achievable items/s | Required/achievable prefill tok/s | Required/achievable decode tok/s | Binding | Replicas | GPUs | Hours |",
+            "|---|---:|---:|---:|---:|---:|---|---:|---:|---:|",
         ]
-        shown = [_display_value(value).replace("|", "\\|") for value in values]
-        lines.append("| %s |" % " | ".join(shown))
+        for row in rows:
+            values = [
+                row.get("gpu"), row.get("tp"), row.get("batch_size"),
+                "%.6g / %.6g" % (row.get("required_items_per_s", 0),
+                                  row.get("achievable_items_per_s", 0)),
+                "%.6g / %.6g" % (row.get("required_prefill_tok_s", 0),
+                                  row.get("achievable_prefill_tok_s", 0)),
+                "%.6g / %.6g" % (row.get("required_decode_tok_s", 0),
+                                  row.get("achievable_decode_tok_s", 0)),
+                row.get("binding_constraint"), row.get("replicas"), row.get("gpus"),
+                row.get("hours_to_finish"),
+            ]
+            shown = [_display_value(value).replace("|", "\\|") for value in values]
+            lines.append("| %s |" % " | ".join(shown))
+    else:
+        lines = [
+            "| GPU | TP | Weights GB | KV/request GB | Users/replica memory | Users/replica SLO | Binding | Replicas | GPUs | Nodes | tok/s/user | TTFT s |",
+            "|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|",
+        ]
+        for row in rows:
+            values = [
+                row.get("gpu"), row.get("tp"), row.get("weights_gb"),
+                row.get("kv_gb_per_request_physical_replica"),
+                row.get("users_per_replica_memory"), row.get("users_per_replica_slo"),
+                row.get("binding_constraint"), row.get("replicas"), row.get("gpus"),
+                row.get("nodes"), row.get("decode_tok_s_per_user_at_batch"),
+                row.get("modeled_ttft_s_at_batch"),
+            ]
+            shown = [_display_value(value).replace("|", "\\|") for value in values]
+            lines.append("| %s |" % " | ".join(shown))
     explanations: List[str] = []
     for row in rows:
         for item in row.get("explain") or []:
@@ -1793,8 +2020,8 @@ def _add_parallel_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--pp", type=int, default=1, help="Pipeline parallel degree (default 1).")
     parser.add_argument("--replicas-min", type=int, default=DEFAULT_REPLICAS_MIN,
                         help="Production HA floor (default 2; set 1 for non-HA experiments).")
-    parser.add_argument("--ha-mode", choices=("none", "replica", "node"), default="replica",
-                        help="HA policy: none, replica floor (default), or one-node failure spare.")
+    parser.add_argument("--ha-mode", choices=("none", "replica", "node"), default=None,
+                        help="HA policy: defaults to replica for interactive and none for batch workloads.")
     parser.add_argument("--headroom", type=float, default=DEFAULT_HEADROOM,
                         help="Concurrency reserve added before replica rounding (default 0.20).")
     parser.add_argument("--gpu-mem-util", type=float, default=DEFAULT_GPU_MEM_UTIL,
@@ -1812,6 +2039,8 @@ def _add_workload_args(parser: argparse.ArgumentParser) -> None:
                         help="Batch completion deadline used with --items.")
     parser.add_argument("--residence-s", type=float,
                         help="Batch item residence time override; profile defaults include summarization=45s, classification=2s.")
+    parser.add_argument("--batch", type=int,
+                        help="Cap the per-replica offline batch; default is the memory-maximum batch.")
     parser.add_argument("--input-tokens", type=int, help="Input tokens/model call.")
     parser.add_argument("--output-tokens", type=int, help="Generated tokens/model call.")
     parser.add_argument("--context", type=int, help="Maximum served resident context; must cover ISL+OSL.")

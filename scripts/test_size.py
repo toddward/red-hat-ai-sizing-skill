@@ -409,6 +409,39 @@ class RoundThreeConsistencyTests(unittest.TestCase):
         self.assertIn("not supported on Blackwell", size._precision_compatibility_warnings(b200, "int8")[0])
 
 
+class RoundFourBatchSizingTests(unittest.TestCase):
+    def test_offline_summarization_uses_shared_throughput_budget(self):
+        args = size.build_parser().parse_args([
+            "inference", "--model", "ibm-granite/granite-4.1-8b",
+            "--gpu", "H100-80GB", "--use-case", "summarization",
+            "--items", "50000", "--deadline-hours", "6",
+        ])
+        catalog, source, _ = size.load_gpu_catalog()
+        result = size.calculate_inference(
+            args, size.resolve_model(args), size.get_gpu("H100-80GB", catalog), source)
+
+        # Derived expectation: at TP1/batch38, shared prefill+decode service
+        # sustains 0.7802 item/s/GPU.  The 20% throughput reserve requires
+        # 2.7778 item/s, so ceil(2.7778/0.7802) = 4 H100s.
+        self.assertTrue(result["batch_mode"])
+        self.assertEqual(result["workload"]["context"], 8704)
+        self.assertEqual(result["ha_mode"], "none")
+        self.assertIsNone(result["planned_concurrent"])
+        self.assertEqual(result["tp"], 1)
+        self.assertEqual(result["batch_size"], 38)
+        self.assertEqual(result["replicas_throughput"], 4)
+        self.assertEqual(result["gpus"], 4)
+        self.assertAlmostEqual(result["required_items_per_s"], 50000 / (6 * 3600))
+        self.assertAlmostEqual(result["required_prefill_tok_s"], 50000 * 8000 / (6 * 3600))
+        self.assertAlmostEqual(result["required_decode_tok_s"], 50000 * 500 / (6 * 3600))
+        self.assertGreaterEqual(result["achievable_items_per_s"], result["planned_items_per_s"])
+        self.assertLess(result["hours_to_finish"], 6)
+        self.assertAlmostEqual(
+            result["batch_prefill_utilization_at_capacity"] +
+            result["batch_decode_utilization_at_capacity"], 0.70)
+        self.assertEqual(result["binding_constraint"], "decode")
+
+
 class CLISmokeTests(unittest.TestCase):
     COMMANDS = {
         "inference": [
